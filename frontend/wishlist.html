@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Wishlist | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:36px;">
+      <div class="container">
+        <h1 class="section-title" style="margin-bottom:24px;">Saved Wishlist</h1>
+        <div id="wishlist-grid" class="grid-4">Loading wishlist...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getAuthToken,
+        getGuestWishlistIds,
+        apiFetch,
+        renderProductCard,
+        bindProductCardEvents,
+      } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('wishlist');
+        const grid = document.getElementById('wishlist-grid');
+
+        if (getAuthToken()) {
+          try {
+            const data = await apiFetch('/api/account/wishlist');
+            const list = (data.items || []).map((i) => ({ ...i, id: i.productId, avgRating: '0.0', reviewCount: 0, brand: 'Redicon' }));
+            if (!list.length) {
+              grid.innerHTML = '<div class="panel" style="grid-column:1/-1;">Your wishlist is empty. <a href="/shop.html" style="color:var(--accent);font-weight:600;">Explore equipment</a></div>';
+              return;
+            }
+            grid.innerHTML = list.map(renderProductCard).join('');
+            bindProductCardEvents(grid, list);
+            return;
+          } catch {
+            // Fall through
+          }
+        }
+
+        const ids = getGuestWishlistIds();
+        if (!ids.length) {
+          grid.innerHTML = '<div class="panel" style="grid-column:1/-1;">Your wishlist is empty. <a href="/shop.html" style="color:var(--accent);font-weight:600;">Explore equipment</a></div>';
+          return;
+        }
+        const allResp = await fetch('/api/products?limit=48').then((r) => r.json());
+        const matched = (allResp.products || []).filter((p) => ids.includes(p.id));
+        grid.innerHTML = matched.length ? matched.map(renderProductCard).join('') : '<div class="panel">No saved products.</div>';
+        if (matched.length) bindProductCardEvents(grid, matched);
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

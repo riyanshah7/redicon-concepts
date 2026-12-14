@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Product Finder | Redicon Concepts Mumbai</title>
+    <meta name="description" content="Describe the sports equipment you need in plain language and get strictly verified catalogue matches from Redicon Concepts." />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:40px;">
+      <div class="container" style="max-width:980px;">
+        <div class="panel" style="padding:32px;margin-bottom:32px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:8px;">STRICT ATTRIBUTE-VERIFIED MATCHING</div>
+          <h1 class="section-title" style="margin-bottom:10px;">AI Sports Equipment Finder</h1>
+          <p style="color:var(--ink-secondary);margin:0 0 20px;">
+            Describe your exact requirement—sport, portability, indoor/outdoor environment, or budget. We only return products from our database that satisfy every stated condition.
+          </p>
+
+          <form id="finder-form" style="display:flex;gap:10px;flex-wrap:wrap;">
+            <input id="finder-input" class="form-control" style="flex:1;min-width:260px;min-height:46px;font-size:15px;" type="text" required placeholder="e.g., I need a portable basketball stand suitable for outdoor practice" />
+            <button type="submit" class="btn btn-primary" style="min-height:46px;">Find Exact Matches</button>
+          </form>
+
+          <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--ink-muted);">
+            <span>Try an example:</span>
+            <button type="button" class="btn btn-outline btn-sm finder-prompt">portable basketball stand for outdoor practice</button>
+            <button type="button" class="btn btn-outline btn-sm finder-prompt">freestanding football goal for outdoor turf</button>
+            <button type="button" class="btn btn-outline btn-sm finder-prompt">indoor badminton net post system</button>
+            <button type="button" class="btn btn-outline btn-sm finder-prompt">english willow cricket bat under 20000</button>
+          </div>
+        </div>
+
+        <div id="finder-criteria" style="margin-bottom:20px;font-size:13.5px;color:var(--ink-secondary);"></div>
+        <div id="finder-results" class="grid-2"></div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        apiFetch,
+        addToCart,
+        fallbackSportIllustration,
+        formatInr,
+        escapeHtml,
+      } from '/js/app.js';
+
+      async function runSearch(query) {
+        const criteriaEl = document.getElementById('finder-criteria');
+        const resultsEl = document.getElementById('finder-results');
+        criteriaEl.textContent = 'Analyzing requirements and enforcing database filters...';
+        resultsEl.innerHTML = '';
+
+        try {
+          const data = await apiFetch('/api/finder/match', {
+            method: 'POST',
+            body: JSON.stringify({ query }),
+          });
+
+          const points = data.criteria?.summaryPoints || [];
+          criteriaEl.innerHTML = points.length
+            ? `<strong>Applied Strict Conditions:</strong> ${points.map(escapeHtml).join(' · ')}`
+            : '';
+
+          if (!data.matches?.length) {
+            resultsEl.innerHTML = `
+              <div class="panel" style="grid-column:1/-1;padding:32px;text-align:center;">
+                <h3 style="margin:0 0 8px;">No Exact Match Found</h3>
+                <p style="color:var(--ink-secondary);margin:0 0 18px;">${escapeHtml(data.message)}</p>
+                <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+                  <a href="/contact.html" class="btn btn-dark btn-sm">Contact Mumbai Team</a>
+                  <a href="https://wa.me/918424022111" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Ask on WhatsApp (8424022111)</a>
+                </div>
+              </div>
+            `;
+            return;
+          }
+
+          resultsEl.innerHTML = data.matches
+            .map((m) => {
+              const price = m.discountPriceInr ?? m.priceInr;
+              return `
+                <article class="panel" style="display:flex;flex-direction:column;gap:14px;">
+                  <div style="aspect-ratio:4/3;background:var(--bg-subtle);border-radius:var(--radius-sm);overflow:hidden;">
+                    ${
+                      m.primaryImage
+                        ? `<img src="${escapeHtml(m.primaryImage)}" alt="${escapeHtml(m.name)}" style="width:100%;height:100%;object-fit:cover;" />`
+                        : fallbackSportIllustration(m.name)
+                    }
+                  </div>
+                  <div>
+                    <div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(m.categoryName)} · SKU <span class="mono">${escapeHtml(m.sku)}</span></div>
+                    <h2 style="font-size:18px;margin:4px 0 8px;">${escapeHtml(m.name)}</h2>
+                    <div class="tabular-nums" style="font-size:20px;font-weight:700;margin-bottom:10px;">${formatInr(price)}</div>
+                    <div style="font-size:13px;color:var(--success);margin-bottom:10px;">
+                      <strong>Why it matches:</strong> ${m.matchReasons.map(escapeHtml).join(' · ')}
+                    </div>
+                    ${
+                      m.specifications?.length
+                        ? `<div style="font-size:12.5px;color:var(--ink-secondary);margin-bottom:12px;">${m.specifications
+                            .map((s) => `<div><strong>${escapeHtml(s.specKey)}:</strong> ${escapeHtml(s.specValue)}</div>`)
+                            .join('')}</div>`
+                        : ''
+                    }
+                  </div>
+                  <div style="display:flex;gap:8px;margin-top:auto;">
+                    <a href="/product.html?slug=${encodeURIComponent(m.slug)}" class="btn btn-outline btn-sm" style="flex:1;">View Details</a>
+                    <button type="button" class="btn btn-primary btn-sm finder-add" data-id="${m.id}" style="flex:1;">Add to Cart</button>
+                  </div>
+                </article>
+              `;
+            })
+            .join('');
+
+          resultsEl.querySelectorAll('.finder-add').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const item = data.matches.find((x) => x.id === Number(btn.dataset.id));
+              if (item) addToCart(item, 1);
+            });
+          });
+        } catch (err) {
+          criteriaEl.textContent = '';
+          resultsEl.innerHTML = `<div class="panel" style="grid-column:1/-1;color:var(--accent);">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      async function boot() {
+        await initStorefrontShell('finder');
+        const initialQ = new URLSearchParams(window.location.search).get('q');
+        if (initialQ) {
+          document.getElementById('finder-input').value = initialQ;
+          await runSearch(initialQ);
+        }
+
+        document.getElementById('finder-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const q = document.getElementById('finder-input').value.trim();
+          if (q) runSearch(q);
+        });
+
+        document.querySelectorAll('.finder-prompt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById('finder-input').value = btn.textContent;
+            runSearch(btn.textContent);
+          });
+        });
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

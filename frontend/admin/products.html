@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Products | Redicon Concepts Admin</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+          <h1 class="section-title">Product Management</h1>
+          <button id="btn-new-prod" type="button" class="btn btn-primary btn-sm">+ Add New Product</button>
+        </div>
+
+        <div id="prod-form-panel" class="panel" style="margin-bottom:24px;display:none;">
+          <h2 id="prod-form-title" style="font-size:20px;margin:0 0 14px;">Add Product</h2>
+          <form id="prod-form">
+            <input type="hidden" id="pf-id" />
+            <div class="grid-3">
+              <div class="form-group">
+                <label class="form-label" for="pf-name">Product Name *</label>
+                <input id="pf-name" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-sku">SKU *</label>
+                <input id="pf-sku" class="form-control mono" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-brand">Brand</label>
+                <input id="pf-brand" class="form-control" value="Redicon" />
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label class="form-label" for="pf-cat">Category</label>
+                <select id="pf-cat" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-sport">Sport *</label>
+                <input id="pf-sport" class="form-control" required placeholder="e.g. Basketball, Cricket" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-stock">Stock Quantity *</label>
+                <input id="pf-stock" class="form-control" type="number" min="0" required value="10" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="pf-price">MRP Price (₹ INR) *</label>
+                <input id="pf-price" class="form-control" type="number" min="1" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-disc">Discounted Selling Price (₹ INR)</label>
+                <input id="pf-disc" class="form-control" type="number" min="0" placeholder="Optional" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pf-short">Short Summary</label>
+              <input id="pf-short" class="form-control" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pf-desc">Full Description *</label>
+              <textarea id="pf-desc" class="form-control" rows="3" required></textarea>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label class="form-label" for="pf-dim">Dimensions & Measurements</label>
+                <input id="pf-dim" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-mat">Material Details</label>
+                <input id="pf-mat" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-app">Applications</label>
+                <input id="pf-app" class="form-control" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pf-specs">Technical Specifications (one per line as Key: Value)</label>
+              <textarea id="pf-specs" class="form-control mono" rows="3" placeholder="Installation: Portable&#10;Material: Powder-coated steel"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pf-imgs">Product Image URLs (one per line) or Upload Image</label>
+              <textarea id="pf-imgs" class="form-control mono" rows="2" placeholder="/uploads/image.jpg"></textarea>
+              <input id="pf-upload" type="file" accept="image/png,image/jpeg,image/webp" style="margin-top:6px;" />
+            </div>
+
+            <h3 style="font-size:15px;margin:12px 0 8px;">Strict AI Finder Eligibility Attributes</h3>
+            <div class="grid-4">
+              <div class="form-group">
+                <label class="form-label" for="pf-attr-sport">Normalized Sport</label>
+                <input id="pf-attr-sport" class="form-control" placeholder="basketball, cricket, football" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-attr-type">Equipment Type</label>
+                <input id="pf-attr-type" class="form-control" placeholder="basketball_stand, football_goal" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pf-attr-env">Environment</label>
+                <select id="pf-attr-env" class="form-control">
+                  <option value="both">Both Indoor & Outdoor</option>
+                  <option value="outdoor">Outdoor Only</option>
+                  <option value="indoor">Indoor Only</option>
+                </select>
+              </div>
+              <div class="form-group" style="justify-content:flex-end;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;"><input id="pf-attr-portable" type="checkbox" /> Portable / Movable</label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;"><input id="pf-attr-heavy" type="checkbox" /> Heavy-Duty</label>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin:12px 0 18px;font-size:13.5px;">
+              <label style="display:flex;align-items:center;gap:6px;"><input id="pf-featured" type="checkbox" /> Featured</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input id="pf-best" type="checkbox" /> Bestseller</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input id="pf-new" type="checkbox" /> New Arrival</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input id="pf-demo" type="checkbox" /> Mark as Sample Demo Item</label>
+            </div>
+
+            <div style="display:flex;gap:10px;">
+              <button type="submit" class="btn btn-primary btn-sm">Save Product</button>
+              <button id="btn-cancel-prod" type="button" class="btn btn-outline btn-sm">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel" style="padding:0;overflow:auto;">
+          <table class="data-table">
+            <thead>
+              <tr><th>SKU</th><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Flags</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="prod-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell, uploadImageFile } from '/js/admin.js';
+      import { apiFetch, formatInr, showToast, escapeHtml } from '/js/app.js';
+
+      let productsCache = [];
+      let categoriesCache = [];
+
+      async function loadData() {
+        const [pData, cData] = await Promise.all([apiFetch('/api/admin/products'), apiFetch('/api/admin/categories')]);
+        productsCache = pData.products || [];
+        categoriesCache = cData.categories || [];
+
+        const catSel = document.getElementById('pf-cat');
+        catSel.innerHTML = '<option value="">Uncategorized</option>';
+        categoriesCache.forEach((c) => catSel.add(new Option(c.name, c.id)));
+
+        document.getElementById('prod-tbody').innerHTML = productsCache
+          .map(
+            (p) => `
+            <tr>
+              <td class="mono">${escapeHtml(p.sku)}</td>
+              <td><strong>${escapeHtml(p.name)}</strong><div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(p.sport)} · ${escapeHtml(p.brand)}</div></td>
+              <td>${escapeHtml(p.categoryName || '—')}</td>
+              <td class="tabular-nums">${formatInr(p.discountPriceInr ?? p.priceInr)}</td>
+              <td class="tabular-nums">${p.stockQty}</td>
+              <td style="font-size:12px;">${[p.isFeatured && 'Featured', p.isBestseller && 'Bestseller', p.isNewArrival && 'New', p.isDemoData && 'Demo'].filter(Boolean).join(', ') || 'Standard'}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn btn-outline btn-sm edit-prod" data-id="${p.id}">Edit</button>
+                <button type="button" class="btn btn-outline btn-sm del-prod" data-id="${p.id}">Delete</button>
+              </td>
+            </tr>
+          `,
+          )
+          .join('');
+
+        document.querySelectorAll('.edit-prod').forEach((b) =>
+          b.addEventListener('click', () => openForm(productsCache.find((x) => x.id === Number(b.dataset.id)))),
+        );
+        document.querySelectorAll('.del-prod').forEach((b) =>
+          b.addEventListener('click', async () => {
+            await apiFetch(`/api/admin/products/${b.dataset.id}`, { method: 'DELETE' });
+            showToast('Product deleted');
+            loadData();
+          }),
+        );
+      }
+
+      function openForm(p = null) {
+        document.getElementById('prod-form-panel').style.display = 'block';
+        document.getElementById('prod-form-title').textContent = p ? `Edit ${p.name}` : 'Add Product';
+        document.getElementById('pf-id').value = p?.id || '';
+        document.getElementById('pf-name').value = p?.name || '';
+        document.getElementById('pf-sku').value = p?.sku || '';
+        document.getElementById('pf-brand').value = p?.brand || 'Redicon';
+        document.getElementById('pf-cat').value = p?.categoryId || '';
+        document.getElementById('pf-sport').value = p?.sport || '';
+        document.getElementById('pf-stock').value = p?.stockQty ?? 10;
+        document.getElementById('pf-price').value = p?.priceInr || '';
+        document.getElementById('pf-disc').value = p?.discountPriceInr || '';
+        document.getElementById('pf-short').value = p?.shortDescription || '';
+        document.getElementById('pf-desc').value = p?.description || '';
+        document.getElementById('pf-dim').value = p?.dimensions || '';
+        document.getElementById('pf-mat').value = p?.material || '';
+        document.getElementById('pf-app').value = p?.applications || '';
+        document.getElementById('pf-specs').value = (p?.specifications || []).map((s) => `${s.specKey}: ${s.specValue}`).join('\n');
+        document.getElementById('pf-imgs').value = (p?.images || []).map((i) => i.imageUrl).join('\n');
+        document.getElementById('pf-attr-sport').value = p?.attributes?.sport || '';
+        document.getElementById('pf-attr-type').value = p?.attributes?.equipmentType || '';
+        document.getElementById('pf-attr-env').value = p?.attributes?.environment || 'both';
+        document.getElementById('pf-attr-portable').checked = Boolean(p?.attributes?.isPortable);
+        document.getElementById('pf-attr-heavy').checked = Boolean(p?.attributes?.isHeavyDuty);
+        document.getElementById('pf-featured').checked = Boolean(p?.isFeatured);
+        document.getElementById('pf-best').checked = Boolean(p?.isBestseller);
+        document.getElementById('pf-new').checked = Boolean(p?.isNewArrival);
+        document.getElementById('pf-demo').checked = Boolean(p?.isDemoData);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      async function boot() {
+        const ok = await initAdminShell('products');
+        if (!ok) return;
+        await loadData();
+
+        document.getElementById('btn-new-prod').addEventListener('click', () => openForm(null));
+        document.getElementById('btn-cancel-prod').addEventListener('click', () => {
+          document.getElementById('prod-form-panel').style.display = 'none';
+        });
+
+        document.getElementById('pf-upload').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const url = await uploadImageFile(file);
+            const ta = document.getElementById('pf-imgs');
+            ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + url;
+            showToast('Image uploaded');
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('prod-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('pf-id').value;
+          const specs = document
+            .getElementById('pf-specs')
+            .value.split('\n')
+            .map((line) => line.split(':'))
+            .filter((parts) => parts.length >= 2)
+            .map(([k, ...rest]) => ({ specKey: k.trim(), specValue: rest.join(':').trim() }));
+
+          const payload = {
+            name: document.getElementById('pf-name').value.trim(),
+            sku: document.getElementById('pf-sku').value.trim(),
+            brand: document.getElementById('pf-brand').value.trim(),
+            categoryId: document.getElementById('pf-cat').value || null,
+            sport: document.getElementById('pf-sport').value.trim(),
+            stockQty: Number(document.getElementById('pf-stock').value),
+            priceInr: Number(document.getElementById('pf-price').value),
+            discountPriceInr: document.getElementById('pf-disc').value ? Number(document.getElementById('pf-disc').value) : null,
+            shortDescription: document.getElementById('pf-short').value.trim(),
+            description: document.getElementById('pf-desc').value.trim(),
+            dimensions: document.getElementById('pf-dim').value.trim(),
+            material: document.getElementById('pf-mat').value.trim(),
+            applications: document.getElementById('pf-app').value.trim(),
+            specifications: specs,
+            images: document.getElementById('pf-imgs').value.split('\n').map((s) => s.trim()).filter(Boolean),
+            attributes: {
+              sport: document.getElementById('pf-attr-sport').value.trim() || document.getElementById('pf-sport').value.trim().toLowerCase(),
+              equipmentType: document.getElementById('pf-attr-type').value.trim() || 'equipment',
+              environment: document.getElementById('pf-attr-env').value,
+              isPortable: document.getElementById('pf-attr-portable').checked,
+              isHeavyDuty: document.getElementById('pf-attr-heavy').checked,
+            },
+            isFeatured: document.getElementById('pf-featured').checked,
+            isBestseller: document.getElementById('pf-best').checked,
+            isNewArrival: document.getElementById('pf-new').checked,
+            isDemoData: document.getElementById('pf-demo').checked,
+          };
+
+          try {
+            if (id) {
+              await apiFetch(`/api/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+              showToast('Product updated');
+            } else {
+              await apiFetch('/api/admin/products', { method: 'POST', body: JSON.stringify(payload) });
+              showToast('Product added');
+            }
+            document.getElementById('prod-form-panel').style.display = 'none';
+            await loadData();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      }
+      boot();
+    </script>
+  </body>
+</html>

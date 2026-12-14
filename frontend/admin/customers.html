@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customers | Redicon Concepts Admin</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <h1 class="section-title" style="margin-bottom:20px;">Registered Customers</h1>
+        <div class="panel" style="padding:0;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Orders</th><th>Total Spend</th><th>Joined</th></tr></thead>
+            <tbody id="cust-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell } from '/js/admin.js';
+      import { apiFetch, formatInr, escapeHtml } from '/js/app.js';
+
+      async function boot() {
+        const ok = await initAdminShell('customers');
+        if (!ok) return;
+        const data = await apiFetch('/api/admin/customers');
+        document.getElementById('cust-tbody').innerHTML = (data.customers || [])
+          .map(
+            (c) => `
+            <tr>
+              <td><strong>${escapeHtml(c.fullName || '—')}</strong></td>
+              <td>${escapeHtml(c.email)}</td>
+              <td>${escapeHtml(c.phone || '—')}</td>
+              <td>${escapeHtml(c.role)}</td>
+              <td class="tabular-nums">${c.orderCount}</td>
+              <td class="tabular-nums">${formatInr(c.totalSpentInr)}</td>
+              <td>${new Date(c.createdAt).toLocaleDateString('en-IN')}</td>
+            </tr>
+          `,
+          )
+          .join('');
+      }
+      boot();
+    </script>
+  </body>
+</html>

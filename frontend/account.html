@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customer Account | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:36px;">
+      <div class="container" style="max-width:1040px;">
+        <div id="account-root">Loading account...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getAuthToken,
+        getCachedUser,
+        setAuthSession,
+        clearAuthSession,
+        signInWithGoogleFirebase,
+        mergeGuestCartToAccount,
+        apiFetch,
+        updateHeaderCounts,
+        formatInr,
+        showToast,
+        escapeHtml,
+      } from '/js/app.js';
+
+      async function renderLoggedOut() {
+        const root = document.getElementById('account-root');
+        root.innerHTML = `
+          <div class="grid-2">
+            <div class="panel">
+              <h1 style="font-family:var(--font-display);font-size:28px;margin:0 0 12px;">Sign In to Redicon Concepts</h1>
+              <p style="font-size:13.5px;color:var(--ink-secondary);margin:0 0 18px;">Access saved addresses, order history, wishlist, and faster checkout.</p>
+              <button id="btn-google-login" type="button" class="btn btn-dark" style="width:100%;margin-bottom:16px;">Sign In with Google</button>
+              <div style="text-align:center;font-size:12px;color:var(--ink-muted);margin-bottom:16px;">or sign in with email & password</div>
+              <form id="login-form">
+                <div class="form-group">
+                  <label class="form-label" for="login-email">Email Address</label>
+                  <input id="login-email" class="form-control" type="email" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="login-pass">Password</label>
+                  <input id="login-pass" class="form-control" type="password" required />
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;margin-bottom:10px;">Sign In</button>
+              </form>
+              <button id="btn-forgot" type="button" class="btn btn-outline btn-sm" style="width:100%;">Forgot Password?</button>
+            </div>
+
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:28px;margin:0 0 12px;">Create Customer Account</h2>
+              <p style="font-size:13.5px;color:var(--ink-secondary);margin:0 0 18px;">Guest checkout is also supported anytime without registration.</p>
+              <form id="register-form">
+                <div class="form-group">
+                  <label class="form-label" for="reg-name">Full Name</label>
+                  <input id="reg-name" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-phone">Mobile Number</label>
+                  <input id="reg-phone" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-email">Email Address</label>
+                  <input id="reg-email" class="form-control" type="email" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-pass">Password (min 6 characters)</label>
+                  <input id="reg-pass" class="form-control" type="password" minlength="6" required />
+                </div>
+                <button type="submit" class="btn btn-dark" style="width:100%;">Create Account</button>
+              </form>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-google-login').addEventListener('click', async () => {
+          try {
+            await signInWithGoogleFirebase();
+            showToast('Signed in with Google');
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const resp = await apiFetch('/api/auth/login', {
+              method: 'POST',
+              body: JSON.stringify({
+                email: document.getElementById('login-email').value.trim(),
+                password: document.getElementById('login-pass').value,
+              }),
+            });
+            setAuthSession(resp.token, resp.user);
+            await mergeGuestCartToAccount();
+            showToast('Welcome back!');
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const resp = await apiFetch('/api/auth/register', {
+              method: 'POST',
+              body: JSON.stringify({
+                fullName: document.getElementById('reg-name').value.trim(),
+                phone: document.getElementById('reg-phone').value.trim(),
+                email: document.getElementById('reg-email').value.trim(),
+                password: document.getElementById('reg-pass').value,
+              }),
+            });
+            setAuthSession(resp.token, resp.user);
+            await mergeGuestCartToAccount();
+            showToast('Account created!');
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('btn-forgot').addEventListener('click', async () => {
+          const email = document.getElementById('login-email').value.trim();
+          if (!email) {
+            showToast('Enter your email address in the login box first.', true);
+            return;
+          }
+          try {
+            const resp = await apiFetch('/api/auth/forgot-password', {
+              method: 'POST',
+              body: JSON.stringify({ email }),
+            });
+            showToast(resp.message);
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      }
+
+      async function renderLoggedIn() {
+        const root = document.getElementById('account-root');
+        try {
+          const [prof, addrs, ords, revs] = await Promise.all([
+            apiFetch('/api/account/profile'),
+            apiFetch('/api/account/addresses'),
+            apiFetch('/api/account/orders'),
+            apiFetch('/api/account/reviews'),
+          ]);
+          const u = prof.user;
+          setAuthSession(getAuthToken(), u);
+
+          root.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+              <div>
+                <h1 class="section-title">My Account — ${escapeHtml(u.fullName || u.email)}</h1>
+                <p class="section-sub">${escapeHtml(u.email)} · ${u.isAdmin ? 'Administrator' : 'Customer'}</p>
+              </div>
+              <div style="display:flex;gap:10px;">
+                ${u.isAdmin ? '<a href="/admin/dashboard.html" class="btn btn-dark btn-sm">Open Admin Dashboard</a>' : ''}
+                <button id="btn-logout" type="button" class="btn btn-outline btn-sm">Sign Out</button>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:24px;">
+              <div class="panel">
+                <h2 style="font-family:var(--font-display);font-size:22px;margin:0 0 14px;">Profile Details</h2>
+                <form id="profile-form">
+                  <div class="form-group">
+                    <label class="form-label" for="p-name">Full Name</label>
+                    <input id="p-name" class="form-control" value="${escapeHtml(u.fullName || '')}" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="p-phone">Mobile Number</label>
+                    <input id="p-phone" class="form-control" value="${escapeHtml(u.phone || '')}" />
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+                </form>
+              </div>
+
+              <div class="panel">
+                <h2 style="font-family:var(--font-display);font-size:22px;margin:0 0 14px;">Saved Delivery Addresses</h2>
+                ${
+                  addrs.addresses?.length
+                    ? addrs.addresses
+                        .map(
+                          (a) => `
+                          <div style="padding:10px 0;border-bottom:1px solid var(--border-hairline);display:flex;justify-content:space-between;gap:10px;">
+                            <div style="font-size:13.5px;">
+                              <strong>${escapeHtml(a.fullName)}</strong> (${escapeHtml(a.phone)})<br/>
+                              ${escapeHtml(a.addressLine1)}, ${escapeHtml(a.city)}, ${escapeHtml(a.state)} - ${escapeHtml(a.pincode)}
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm del-addr" data-id="${a.id}">Delete</button>
+                          </div>
+                        `,
+                        )
+                        .join('')
+                    : '<p style="color:var(--ink-muted);font-size:13.5px;">No saved addresses yet.</p>'
+                }
+              </div>
+            </div>
+
+            <div class="panel" style="margin-bottom:24px;">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 14px;">Order History (${ords.orders?.length || 0})</h2>
+              ${
+                ords.orders?.length
+                  ? `<table class="data-table">
+                      <thead><tr><th>Order #</th><th>Date</th><th>Total</th><th>Payment</th><th>Status</th><th>Track</th></tr></thead>
+                      <tbody>
+                        ${ords.orders
+                          .map(
+                            (o) => `
+                            <tr>
+                              <td class="mono">${escapeHtml(o.orderNumber)}</td>
+                              <td>${new Date(o.createdAt).toLocaleDateString('en-IN')}</td>
+                              <td class="tabular-nums">${formatInr(o.totalInr)}</td>
+                              <td>${escapeHtml(o.paymentStatus)}</td>
+                              <td><strong>${escapeHtml(o.orderStatus)}</strong></td>
+                              <td><a href="/track-order.html?orderNumber=${encodeURIComponent(o.orderNumber)}&email=${encodeURIComponent(o.customerEmail)}" class="btn btn-outline btn-sm">View</a></td>
+                            </tr>
+                          `,
+                          )
+                          .join('')}
+                      </tbody>
+                    </table>`
+                  : '<p style="color:var(--ink-muted);">You have not placed any orders yet.</p>'
+              }
+            </div>
+
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 14px;">My Review History (${revs.reviews?.length || 0})</h2>
+              ${
+                revs.reviews?.length
+                  ? revs.reviews
+                      .map(
+                        (r) => `
+                        <div style="padding:10px 0;border-bottom:1px solid var(--border-hairline);font-size:13.5px;">
+                          <strong>${escapeHtml(r.productName)}</strong> · ${'★'.repeat(r.rating)} · Status: <em>${escapeHtml(r.moderationStatus)}</em><br/>
+                          <span>${escapeHtml(r.title)}: ${escapeHtml(r.comment)}</span>
+                        </div>
+                      `,
+                      )
+                      .join('')
+                  : '<p style="color:var(--ink-muted);">No reviews submitted yet.</p>'
+              }
+            </div>
+          `;
+
+          document.getElementById('btn-logout').addEventListener('click', () => {
+            clearAuthSession();
+            window.location.reload();
+          });
+
+          document.getElementById('profile-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+              const resp = await apiFetch('/api/account/profile', {
+                method: 'PUT',
+                body: JSON.stringify({
+                  fullName: document.getElementById('p-name').value.trim(),
+                  phone: document.getElementById('p-phone').value.trim(),
+                }),
+              });
+              setAuthSession(getAuthToken(), resp.user);
+              showToast('Profile saved');
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+
+          root.querySelectorAll('.del-addr').forEach((b) => {
+            b.addEventListener('click', async () => {
+              await apiFetch(`/api/account/addresses/${b.dataset.id}`, { method: 'DELETE' });
+              renderLoggedIn();
+            });
+          });
+        } catch {
+          clearAuthSession();
+          renderLoggedOut();
+        }
+      }
+
+      async function boot() {
+        await initStorefrontShell('account');
+        if (getAuthToken()) {
+          await renderLoggedIn();
+        } else {
+          await renderLoggedOut();
+        }
+      }
+      boot();
+    </script>
+  </body>
+</html>

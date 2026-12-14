@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customer Reviews | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:40px;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Customer Reviews</h1>
+            <p class="section-sub">Approved product reviews submitted by Redicon Concepts customers.</p>
+          </div>
+          <a href="/shop.html" class="btn btn-outline btn-sm">Browse Equipment</a>
+        </div>
+        <div id="reviews-list" class="grid-3">Loading reviews...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import { initStorefrontShell, escapeHtml } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('reviews');
+        const data = await fetch('/api/reviews').then((r) => r.json());
+        const list = data.reviews || [];
+        const host = document.getElementById('reviews-list');
+        host.innerHTML = list.length
+          ? list
+              .map(
+                (r) => `
+                <article class="panel">
+                  <div style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:6px;">
+                    ${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}
+                    ${r.isVerifiedPurchase ? '<span style="color:var(--success);margin-left:8px;">Verified Purchase</span>' : ''}
+                  </div>
+                  <h2 style="font-size:16px;margin:0 0 6px;">${escapeHtml(r.title)}</h2>
+                  <p style="font-size:13.5px;color:var(--ink-secondary);margin:0 0 12px;">${escapeHtml(r.comment)}</p>
+                  <div style="font-size:12.5px;color:var(--ink-muted);">
+                    ${escapeHtml(r.reviewerName)} · <a href="/product.html?slug=${encodeURIComponent(r.productSlug)}" style="text-decoration:underline;">${escapeHtml(r.productName)}</a>
+                  </div>
+                </article>
+              `,
+              )
+              .join('')
+          : '<div class="panel" style="grid-column:1/-1;">No approved reviews yet.</div>';
+      }
+      boot();
+    </script>
+  </body>
+</html>

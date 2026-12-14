@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Track Order | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:36px;">
+      <div class="container" style="max-width:760px;">
+        <div class="panel" style="margin-bottom:24px;">
+          <h1 class="section-title" style="margin-bottom:10px;">Order Tracking</h1>
+          <p style="color:var(--ink-secondary);margin:0 0 18px;">Enter your Redicon Concepts Order Number and billing email address to inspect live dispatch status.</p>
+          <form id="track-form" class="grid-3" style="align-items:end;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="tr-num">Order Number</label>
+              <input id="tr-num" class="form-control mono" required placeholder="RC-2026-123456" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="tr-email">Billing Email</label>
+              <input id="tr-email" class="form-control" type="email" required placeholder="you@example.com" />
+            </div>
+            <button type="submit" class="btn btn-primary">Track Order</button>
+          </form>
+        </div>
+
+        <div id="track-result"></div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import { initStorefrontShell, formatInr, escapeHtml } from '/js/app.js';
+
+      async function lookup(orderNumber, email) {
+        const resEl = document.getElementById('track-result');
+        resEl.innerHTML = '<div class="panel">Checking order status...</div>';
+        try {
+          const resp = await fetch(`/api/orders/track?orderNumber=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(email)}`);
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Order not found.');
+
+          const o = data.order;
+          resEl.innerHTML = `
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+                <div>
+                  <div class="mono" style="font-size:13px;color:var(--ink-muted);">${escapeHtml(o.orderNumber)}</div>
+                  <h2 style="margin:4px 0 0;font-size:22px;">Status: ${escapeHtml(o.orderStatus)}</h2>
+                </div>
+                <div style="text-align:right;">
+                  <div class="tabular-nums" style="font-size:18px;font-weight:700;">${formatInr(o.totalInr)}</div>
+                  <div style="font-size:12.5px;color:var(--ink-muted);">Payment: ${escapeHtml(o.paymentStatus)}</div>
+                </div>
+              </div>
+              ${o.trackingNumber ? `<p style="padding:12px;background:var(--bg-subtle);border-radius:4px;"><strong>Courier Tracking:</strong> ${escapeHtml(o.courierName || 'Courier')} — <span class="mono">${escapeHtml(o.trackingNumber)}</span></p>` : ''}
+              <h3 style="font-size:15px;margin:16px 0 8px;">Items</h3>
+              ${data.items.map((i) => `<div style="font-size:14px;padding:6px 0;border-bottom:1px solid var(--border-hairline);display:flex;justify-content:space-between;"><span>${escapeHtml(i.productName)} × ${i.quantity}</span><span class="tabular-nums">${formatInr(i.lineTotalInr)}</span></div>`).join('')}
+              <h3 style="font-size:15px;margin:18px 0 8px;">Status Timeline</h3>
+              ${data.history.map((h) => `<div style="font-size:13.5px;padding:6px 0;"><strong>${escapeHtml(h.status)}</strong> · ${new Date(h.createdAt).toLocaleString('en-IN')} — ${escapeHtml(h.note)}</div>`).join('')}
+            </div>
+          `;
+        } catch (err) {
+          resEl.innerHTML = `<div class="panel" style="color:var(--accent);">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      async function boot() {
+        await initStorefrontShell('track');
+        const p = new URLSearchParams(window.location.search);
+        if (p.get('orderNumber') && p.get('email')) {
+          document.getElementById('tr-num').value = p.get('orderNumber');
+          document.getElementById('tr-email').value = p.get('email');
+          await lookup(p.get('orderNumber'), p.get('email'));
+        }
+        document.getElementById('track-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          lookup(document.getElementById('tr-num').value.trim(), document.getElementById('tr-email').value.trim());
+        });
+      }
+      boot();
+    </script>
+  </body>
+</html>

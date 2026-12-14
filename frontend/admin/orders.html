@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Orders | Redicon Concepts Admin</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <h1 class="section-title" style="margin-bottom:20px;">Order & Dispatch Management</h1>
+        <div class="panel" style="padding:0;overflow:auto;">
+          <table class="data-table">
+            <thead>
+              <tr><th>Order #</th><th>Customer</th><th>Items</th><th>Total & Payment</th><th>Status & Tracking</th><th>Save</th></tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell } from '/js/admin.js';
+      import { apiFetch, formatInr, showToast, escapeHtml } from '/js/app.js';
+
+      async function loadOrders() {
+        const data = await apiFetch('/api/admin/orders');
+        const statuses = ['Pending', 'Confirmed', 'Processing', 'Dispatched', 'Delivered', 'Cancelled'];
+        document.getElementById('orders-tbody').innerHTML = (data.orders || [])
+          .map(
+            (o) => `
+            <tr>
+              <td>
+                <div class="mono" style="font-weight:700;">${escapeHtml(o.orderNumber)}</div>
+                <div style="font-size:12px;color:var(--ink-muted);">${new Date(o.createdAt).toLocaleString('en-IN')}</div>
+              </td>
+              <td>
+                <strong>${escapeHtml(o.customerName)}</strong><br/>
+                <span style="font-size:12.5px;">${escapeHtml(o.customerPhone)} · ${escapeHtml(o.customerEmail)}</span><br/>
+                <span style="font-size:12px;color:var(--ink-muted);">${escapeHtml(o.city)}, ${escapeHtml(o.state)} - ${escapeHtml(o.pincode)}</span>
+                ${o.gstNumber ? `<div class="mono" style="font-size:11.5px;">GST: ${escapeHtml(o.gstNumber)}</div>` : ''}
+              </td>
+              <td style="font-size:12.5px;">
+                ${(o.items || []).map((i) => `${escapeHtml(i.productName)} × ${i.quantity}`).join('<br/>')}
+              </td>
+              <td>
+                <div class="tabular-nums" style="font-weight:700;">${formatInr(o.totalInr)}</div>
+                <div style="font-size:12px;">${escapeHtml(o.paymentMethod)} · ${escapeHtml(o.paymentStatus)}</div>
+              </td>
+              <td>
+                <select class="form-control ord-status" data-id="${o.id}" style="min-height:34px;margin-bottom:6px;">
+                  ${statuses.map((s) => `<option value="${s}" ${o.orderStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+                <input class="form-control ord-courier" data-id="${o.id}" placeholder="Courier name" value="${escapeHtml(o.courierName || '')}" style="min-height:32px;margin-bottom:4px;" />
+                <input class="form-control ord-track mono" data-id="${o.id}" placeholder="Tracking #" value="${escapeHtml(o.trackingNumber || '')}" style="min-height:32px;" />
+              </td>
+              <td>
+                <button type="button" class="btn btn-primary btn-sm save-ord" data-id="${o.id}">Update</button>
+              </td>
+            </tr>
+          `,
+          )
+          .join('');
+
+        document.querySelectorAll('.save-ord').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.id;
+            const orderStatus = document.querySelector(`.ord-status[data-id="${id}"]`).value;
+            const courierName = document.querySelector(`.ord-courier[data-id="${id}"]`).value.trim();
+            const trackingNumber = document.querySelector(`.ord-track[data-id="${id}"]`).value.trim();
+            try {
+              await apiFetch(`/api/admin/orders/${id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ orderStatus, courierName, trackingNumber }),
+              });
+              showToast('Order updated & notifications triggered');
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+        });
+      }
+
+      async function boot() {
+        const ok = await initAdminShell('orders');
+        if (!ok) return;
+        await loadOrders();
+      }
+      boot();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redicon Concepts Mumbai | Sports Equipment & Infrastructure Store</title>
+    <meta name="description" content="Shop cricket, football, basketball, badminton, fitness equipment and sports infrastructure from Redicon Concepts, Mumbai, India." />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main>
+      <section class="hero-section">
+        <img id="hero-img" class="hero-bg" src="/src/assets/images/hero_sports_arena_1797246550593.jpg" alt="Redicon Concepts Multi-Sport Equipment Arena" />
+        <div class="hero-scrim"></div>
+        <div class="container hero-content">
+          <div id="hero-kicker" class="hero-kicker">REDICON CONCEPTS · MUMBAI</div>
+          <h1 id="hero-headline" class="hero-title">Professional Sports Equipment & Ground Infrastructure</h1>
+          <p id="hero-sub" class="hero-sub">Precision-built match gear, portable court systems, and institutional training equipment engineered for Indian academies, clubs, and stadiums.</p>
+          <div class="hero-cta-row">
+            <a id="hero-cta-1" href="/shop.html" class="btn btn-primary">Shop All Equipment</a>
+            <a id="hero-cta-2" href="/ai-finder.html" class="btn btn-outline" style="background:rgba(255,255,255,0.95);">AI Product Finder</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-subtle">
+        <div class="container">
+          <div class="trust-strip">
+            <div class="trust-item">
+              <h3>Mumbai Direct Dispatch</h3>
+              <p>PAN-India delivery for clubs, schools, academies, and individual athletes.</p>
+            </div>
+            <div class="trust-item">
+              <h3>Strict AI Equipment Finder</h3>
+              <p>Describe what you need in plain English and see only verified catalogue matches.</p>
+            </div>
+            <div class="trust-item">
+              <h3>GST Invoicing & Bulk Quotes</h3>
+              <p>Optional GST billing at checkout plus dedicated institutional support on 8424022111.</p>
+            </div>
+            <div class="trust-item">
+              <h3>Razorpay Verified Payments</h3>
+              <p>Secure UPI, Credit/Debit Card, and Net Banking verified server-side.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Shop by Sport & Category</h2>
+              <p class="section-sub">Active categories managed directly from the Redicon Concepts catalogue.</p>
+            </div>
+            <a href="/shop.html" class="btn btn-outline btn-sm">View All Categories</a>
+          </div>
+          <div id="home-categories" class="grid-4"></div>
+        </div>
+      </section>
+
+      <section class="section section-subtle">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Best-Selling & Featured Equipment</h2>
+              <p class="section-sub">Demonstration sample catalogue items until official Redicon Concepts inventory is uploaded.</p>
+            </div>
+            <a href="/shop.html?bestseller=true" class="btn btn-outline btn-sm">Shop Best Sellers</a>
+          </div>
+          <div id="home-bestsellers" class="grid-4"></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">New Arrivals & Training Essentials</h2>
+              <p class="section-sub">Explore recently added systems or match exact specifications with our AI Product Finder.</p>
+            </div>
+            <a href="/ai-finder.html" class="btn btn-dark btn-sm">Launch AI Finder</a>
+          </div>
+          <div id="home-new-arrivals" class="grid-4"></div>
+        </div>
+      </section>
+
+      <section class="section section-subtle">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Verified Customer Reviews</h2>
+              <p class="section-sub">Feedback approved by Redicon Concepts moderation.</p>
+            </div>
+            <a href="/reviews.html" class="btn btn-outline btn-sm">All Reviews</a>
+          </div>
+          <div id="home-reviews" class="grid-3"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getPublicConfig,
+        getCategories,
+        renderProductCard,
+        bindProductCardEvents,
+        fallbackSportIllustration,
+        escapeHtml,
+      } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('home');
+        const [cfg, cats, bestResp, newResp, revResp] = await Promise.all([
+          getPublicConfig(),
+          getCategories(),
+          fetch('/api/products?bestseller=true&limit=4').then((r) => r.json()),
+          fetch('/api/products?newArrival=true&limit=4').then((r) => r.json()),
+          fetch('/api/reviews').then((r) => r.json()),
+        ]);
+
+        const hero = cfg.settings?.hero_banner;
+        if (hero) {
+          if (hero.kicker) document.getElementById('hero-kicker').textContent = hero.kicker;
+          if (hero.headline) document.getElementById('hero-headline').textContent = hero.headline;
+          if (hero.subheadline) document.getElementById('hero-sub').textContent = hero.subheadline;
+          if (hero.imageUrl) document.getElementById('hero-img').src = hero.imageUrl;
+        }
+
+        const catGrid = document.getElementById('home-categories');
+        catGrid.innerHTML = cats
+          .filter((c) => !c.parentId)
+          .slice(0, 8)
+          .map(
+            (c) => `
+            <a href="/shop.html?category=${encodeURIComponent(c.slug)}" class="category-card">
+              <div class="category-media">
+                ${
+                  c.imageUrl
+                    ? `<img src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.name)}" loading="lazy" />`
+                    : fallbackSportIllustration(c.name)
+                }
+              </div>
+              <div class="category-body">
+                <h3 class="category-title">${escapeHtml(c.name)}</h3>
+                <div class="category-meta">${c.productCount || 0} products</div>
+              </div>
+            </a>
+          `,
+          )
+          .join('');
+
+        const bestGrid = document.getElementById('home-bestsellers');
+        const bestList = bestResp.products || [];
+        bestGrid.innerHTML = bestList.map(renderProductCard).join('');
+        bindProductCardEvents(bestGrid, bestList);
+
+        const newGrid = document.getElementById('home-new-arrivals');
+        const newList = newResp.products || [];
+        newGrid.innerHTML = newList.map(renderProductCard).join('');
+        bindProductCardEvents(newGrid, newList);
+
+        const revGrid = document.getElementById('home-reviews');
+        const revs = (revResp.reviews || []).slice(0, 3);
+        revGrid.innerHTML = revs.length
+          ? revs
+              .map(
+                (r) => `
+                <article class="panel">
+                  <div style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:6px;">
+                    ${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}
+                    ${r.isVerifiedPurchase ? '<span style="color:var(--success);margin-left:8px;">Verified Purchase</span>' : ''}
+                  </div>
+                  <h3 style="font-size:15px;margin:0 0 6px;">${escapeHtml(r.title)}</h3>
+                  <p style="font-size:13.5px;color:var(--ink-secondary);margin:0 0 12px;">${escapeHtml(r.comment)}</p>
+                  <div style="font-size:12.5px;color:var(--ink-muted);">
+                    ${escapeHtml(r.reviewerName)} · <a href="/product.html?slug=${encodeURIComponent(r.productSlug)}" style="text-decoration:underline;">${escapeHtml(r.productName)}</a>
+                  </div>
+                </article>
+              `,
+              )
+              .join('')
+          : '<div class="panel">No approved customer reviews published yet.</div>';
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

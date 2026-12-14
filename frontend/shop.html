@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shop Sports Equipment | Redicon Concepts Mumbai</title>
+    <meta name="description" content="Browse the complete Redicon Concepts sports equipment catalogue with filters for sport, category, price range, brand, availability, and rating." />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:32px;">
+      <div class="container">
+        <div class="section-header" style="margin-bottom:24px;">
+          <div>
+            <h1 class="section-title">Sports Equipment Catalogue</h1>
+            <p id="shop-summary" class="section-sub">Loading catalogue...</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label for="sort-select" class="form-label" style="margin:0;">Sort by</label>
+            <select id="sort-select" class="form-control" style="width:200px;">
+              <option value="bestselling">Bestselling</option>
+              <option value="newest">Newest First</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="rating">Customer Rating</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="shop-layout">
+          <aside class="filter-sidebar" aria-label="Product Filters">
+            <div class="filter-group">
+              <div class="filter-title">Search Keyword</div>
+              <input id="f-q" class="form-control" type="search" placeholder="e.g. basketball, willow, net" />
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-title">Category</div>
+              <select id="f-category" class="form-control">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-title">Sport</div>
+              <select id="f-sport" class="form-control">
+                <option value="">All Sports</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-title">Brand</div>
+              <select id="f-brand" class="form-control">
+                <option value="">All Brands</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-title">Price Range (₹ INR)</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <input id="f-min-price" class="form-control" type="number" min="0" placeholder="Min ₹" />
+                <input id="f-max-price" class="form-control" type="number" min="0" placeholder="Max ₹" />
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-title">Minimum Rating</div>
+              <select id="f-rating" class="form-control">
+                <option value="">Any Rating</option>
+                <option value="4">4★ & above</option>
+                <option value="3">3★ & above</option>
+              </select>
+            </div>
+
+            <div class="filter-group" style="display:flex;flex-direction:column;gap:8px;font-size:13.5px;">
+              <label style="display:flex;align-items:center;gap:8px;"><input id="f-stock" type="checkbox" /> In Stock Only</label>
+              <label style="display:flex;align-items:center;gap:8px;"><input id="f-new" type="checkbox" /> New Arrivals</label>
+              <label style="display:flex;align-items:center;gap:8px;"><input id="f-best" type="checkbox" /> Best Sellers</label>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">
+              <button id="f-apply" type="button" class="btn btn-primary btn-sm">Apply Filters</button>
+              <button id="f-reset" type="button" class="btn btn-outline btn-sm">Reset</button>
+            </div>
+          </aside>
+
+          <div>
+            <div id="shop-grid" class="grid-3"></div>
+            <div id="shop-pagination" style="display:flex;justify-content:center;gap:8px;margin-top:28px;"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getCategories,
+        renderProductCard,
+        bindProductCardEvents,
+        escapeHtml,
+      } from '/js/app.js';
+
+      let currentPage = 1;
+
+      function readUrlParams() {
+        const p = new URLSearchParams(window.location.search);
+        document.getElementById('f-q').value = p.get('q') || '';
+        document.getElementById('f-category').value = p.get('category') || '';
+        document.getElementById('f-sport').value = p.get('sport') || '';
+        document.getElementById('f-brand').value = p.get('brand') || '';
+        document.getElementById('f-min-price').value = p.get('minPrice') || '';
+        document.getElementById('f-max-price').value = p.get('maxPrice') || '';
+        document.getElementById('f-rating').value = p.get('minRating') || '';
+        document.getElementById('f-stock').checked = p.get('inStock') === 'true';
+        document.getElementById('f-new').checked = p.get('newArrival') === 'true';
+        document.getElementById('f-best').checked = p.get('bestseller') === 'true';
+        document.getElementById('sort-select').value = p.get('sort') || 'bestselling';
+        currentPage = Number(p.get('page') || 1);
+      }
+
+      async function loadProducts(pushUrl = false) {
+        const params = new URLSearchParams();
+        const q = document.getElementById('f-q').value.trim();
+        const category = document.getElementById('f-category').value;
+        const sport = document.getElementById('f-sport').value;
+        const brand = document.getElementById('f-brand').value;
+        const minPrice = document.getElementById('f-min-price').value;
+        const maxPrice = document.getElementById('f-max-price').value;
+        const minRating = document.getElementById('f-rating').value;
+        const inStock = document.getElementById('f-stock').checked;
+        const newArrival = document.getElementById('f-new').checked;
+        const bestseller = document.getElementById('f-best').checked;
+        const sort = document.getElementById('sort-select').value;
+
+        if (q) params.set('q', q);
+        if (category) params.set('category', category);
+        if (sport) params.set('sport', sport);
+        if (brand) params.set('brand', brand);
+        if (minPrice) params.set('minPrice', minPrice);
+        if (maxPrice) params.set('maxPrice', maxPrice);
+        if (minRating) params.set('minRating', minRating);
+        if (inStock) params.set('inStock', 'true');
+        if (newArrival) params.set('newArrival', 'true');
+        if (bestseller) params.set('bestseller', 'true');
+        params.set('sort', sort);
+        params.set('page', String(currentPage));
+        params.set('limit', '12');
+
+        if (pushUrl) {
+          window.history.replaceState({}, '', `/shop.html?${params.toString()}`);
+        }
+
+        const resp = await fetch(`/api/products?${params.toString()}`);
+        const data = await resp.json();
+
+        const sportSel = document.getElementById('f-sport');
+        if (sportSel.options.length <= 1 && data.facets?.sports) {
+          data.facets.sports.forEach((s) => {
+            const opt = new Option(s, s);
+            sportSel.add(opt);
+          });
+          sportSel.value = sport;
+        }
+
+        const brandSel = document.getElementById('f-brand');
+        if (brandSel.options.length <= 1 && data.facets?.brands) {
+          data.facets.brands.forEach((b) => {
+            const opt = new Option(b, b);
+            brandSel.add(opt);
+          });
+          brandSel.value = brand;
+        }
+
+        const grid = document.getElementById('shop-grid');
+        const list = data.products || [];
+        document.getElementById('shop-summary').textContent = `${data.total || 0} product${data.total === 1 ? '' : 's'} found`;
+
+        if (!list.length) {
+          grid.innerHTML = `
+            <div class="panel" style="grid-column:1/-1;text-align:center;padding:40px;">
+              <h3 style="margin:0 0 8px;">No matching products found</h3>
+              <p style="color:var(--ink-secondary);margin:0 0 16px;">Try clearing one or more filters, or describe your equipment needs in our AI Product Finder.</p>
+              <a href="/ai-finder.html" class="btn btn-primary btn-sm">Open AI Product Finder</a>
+            </div>
+          `;
+        } else {
+          grid.innerHTML = list.map(renderProductCard).join('');
+          bindProductCardEvents(grid, list);
+        }
+
+        const pag = document.getElementById('shop-pagination');
+        pag.innerHTML = '';
+        for (let i = 1; i <= (data.totalPages || 1); i++) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `btn btn-sm ${i === currentPage ? 'btn-dark' : 'btn-outline'}`;
+          b.textContent = String(i);
+          b.addEventListener('click', () => {
+            currentPage = i;
+            loadProducts(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          pag.appendChild(b);
+        }
+      }
+
+      async function boot() {
+        await initStorefrontShell('shop');
+        const cats = await getCategories();
+        const catSel = document.getElementById('f-category');
+        cats.forEach((c) => catSel.add(new Option(c.name, c.slug)));
+        readUrlParams();
+        await loadProducts(false);
+
+        document.getElementById('f-apply').addEventListener('click', () => {
+          currentPage = 1;
+          loadProducts(true);
+        });
+        document.getElementById('sort-select').addEventListener('change', () => {
+          currentPage = 1;
+          loadProducts(true);
+        });
+        document.getElementById('f-reset').addEventListener('click', () => {
+          window.history.replaceState({}, '', '/shop.html');
+          readUrlParams();
+          loadProducts(false);
+        });
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

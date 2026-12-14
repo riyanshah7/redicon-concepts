@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:36px;">
+      <div class="container">
+        <h1 class="section-title" style="margin-bottom:24px;">Checkout</h1>
+        <div id="checkout-root">Loading checkout...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getPublicConfig,
+        getCartItems,
+        getCachedUser,
+        getAuthToken,
+        saveGuestCart,
+        apiFetch,
+        updateHeaderCounts,
+        formatInr,
+        showToast,
+        escapeHtml,
+      } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('checkout');
+        const [cfg, items] = await Promise.all([getPublicConfig(), getCartItems()]);
+        const root = document.getElementById('checkout-root');
+
+        if (!items.length) {
+          root.innerHTML = `<div class="panel">Your cart is empty. <a href="/shop.html" style="color:var(--accent);font-weight:600;">Browse products</a></div>`;
+          return;
+        }
+
+        const user = getCachedUser();
+        const couponCode = sessionStorage.getItem('rc_coupon_code') || '';
+        const couponDiscount = Number(sessionStorage.getItem('rc_coupon_discount') || 0);
+        const subtotal = items.reduce((s, i) => s + Number(i.unitPriceInr || i.discountPriceInr || i.priceInr) * Number(i.quantity), 0);
+        const discounted = Math.max(0, subtotal - couponDiscount);
+        const shipping = discounted >= 5000 || discounted === 0 ? 0 : 199;
+        const taxIncluded = Math.round((discounted * 18) / 118);
+        const total = discounted + shipping;
+        const codEnabled = Boolean(cfg.settings?.contact_info?.codEnabled);
+        const rzpConfigured = Boolean(cfg.razorpay?.configured);
+
+        root.innerHTML = `
+          <div class="shop-layout" style="grid-template-columns:1.2fr 0.8fr;">
+            <form id="checkout-form" class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Delivery & Billing Information</h2>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="co-name">Full Name *</label>
+                  <input id="co-name" class="form-control" required value="${escapeHtml(user?.fullName || '')}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="co-phone">Mobile Number *</label>
+                  <input id="co-phone" class="form-control" required pattern="[0-9+\\s-]{10,15}" placeholder="10-digit Indian mobile" value="${escapeHtml(user?.phone || '')}" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="co-email">Email Address *</label>
+                <input id="co-email" class="form-control" type="email" required value="${escapeHtml(user?.email || '')}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="co-address">Delivery Street Address *</label>
+                <textarea id="co-address" class="form-control" rows="2" required placeholder="Building, Street, Landmark"></textarea>
+              </div>
+
+              <div class="grid-3">
+                <div class="form-group">
+                  <label class="form-label" for="co-city">City *</label>
+                  <input id="co-city" class="form-control" required placeholder="e.g. Mumbai" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="co-state">State *</label>
+                  <input id="co-state" class="form-control" required placeholder="e.g. Maharashtra" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="co-pin">PIN Code *</label>
+                  <input id="co-pin" class="form-control" required pattern="\\d{6}" maxlength="6" placeholder="6-digit PIN" />
+                </div>
+              </div>
+
+              <h3 style="font-size:16px;margin:16px 0 10px;">Optional Business GST Details</h3>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="co-company">Company / Institution Name</label>
+                  <input id="co-company" class="form-control" placeholder="Optional" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="co-gst">GSTIN</label>
+                  <input id="co-gst" class="form-control" placeholder="15-character GSTIN (optional)" />
+                </div>
+              </div>
+
+              <h3 style="font-size:16px;margin:16px 0 10px;">Payment Method</h3>
+              <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+                <label class="panel" style="padding:14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
+                  <input type="radio" name="paymentMethod" value="razorpay" checked style="margin-top:3px;" />
+                  <div>
+                    <div style="font-weight:600;">Razorpay Online Payment (UPI, Cards, Net Banking)</div>
+                    <div style="font-size:12.5px;color:var(--ink-secondary);">
+                      ${rzpConfigured ? 'Razorpay Test Mode ready. Standard gateway transaction fees apply on live settlement.' : 'Requires RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET configured on server.'}
+                    </div>
+                  </div>
+                </label>
+                ${
+                  codEnabled
+                    ? `<label class="panel" style="padding:14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
+                        <input type="radio" name="paymentMethod" value="cod" style="margin-top:3px;" />
+                        <div>
+                          <div style="font-weight:600;">Cash on Delivery (Approved by Redicon Concepts)</div>
+                          <div style="font-size:12.5px;color:var(--ink-secondary);">Pay upon physical delivery.</div>
+                        </div>
+                      </label>`
+                    : ''
+                }
+              </div>
+
+              <button id="co-submit" type="submit" class="btn btn-primary" style="width:100%;">
+                Place Order (${formatInr(total)})
+              </button>
+            </form>
+
+            <aside class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Order Summary</h2>
+              <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border-hairline);">
+                ${items
+                  .map((i) => {
+                    const line = Number(i.unitPriceInr || i.discountPriceInr || i.priceInr) * Number(i.quantity);
+                    return `<div style="display:flex;justify-content:space-between;font-size:13.5px;gap:12px;">
+                      <span>${escapeHtml(i.name)} × ${i.quantity}</span>
+                      <span class="tabular-nums" style="font-weight:600;">${formatInr(line)}</span>
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;padding:14px 0;border-bottom:1px solid var(--border-hairline);">
+                <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span class="tabular-nums">${formatInr(subtotal)}</span></div>
+                ${couponDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);"><span>Discount (${escapeHtml(couponCode)})</span><span class="tabular-nums">-${formatInr(couponDiscount)}</span></div>` : ''}
+                <div style="display:flex;justify-content:space-between;"><span>Shipping</span><span class="tabular-nums">${shipping === 0 ? 'Free' : formatInr(shipping)}</span></div>
+                <div style="display:flex;justify-content:space-between;color:var(--ink-muted);font-size:12.5px;"><span>Included 18% GST Component</span><span class="tabular-nums">${formatInr(taxIncluded)}</span></div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin-top:14px;">
+                <span>Total Payable</span>
+                <span class="tabular-nums">${formatInr(total)}</span>
+              </div>
+            </aside>
+          </div>
+        `;
+
+        document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById('co-submit');
+          btn.disabled = true;
+          btn.textContent = 'Processing Order...';
+
+          const payload = {
+            customerName: document.getElementById('co-name').value.trim(),
+            customerPhone: document.getElementById('co-phone').value.trim(),
+            customerEmail: document.getElementById('co-email').value.trim(),
+            shippingAddress: document.getElementById('co-address').value.trim(),
+            city: document.getElementById('co-city').value.trim(),
+            state: document.getElementById('co-state').value.trim(),
+            pincode: document.getElementById('co-pin').value.trim(),
+            companyName: document.getElementById('co-company').value.trim(),
+            gstNumber: document.getElementById('co-gst').value.trim(),
+            couponCode,
+            paymentMethod: document.querySelector('input[name="paymentMethod"]:checked').value,
+            items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          };
+
+          try {
+            const resp = await apiFetch('/api/orders/checkout', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+
+            if (payload.paymentMethod === 'cod') {
+              if (!getAuthToken()) saveGuestCart([]);
+              sessionStorage.removeItem('rc_coupon_code');
+              sessionStorage.removeItem('rc_coupon_discount');
+              await updateHeaderCounts();
+              renderOrderSuccess(resp.order, resp.whatsappUrl);
+              return;
+            }
+
+            if (!window.Razorpay) {
+              throw new Error('Razorpay Checkout SDK could not load.');
+            }
+
+            const rzp = new window.Razorpay({
+              key: resp.razorpay.keyId,
+              amount: resp.razorpay.amountPaise,
+              currency: resp.razorpay.currency,
+              name: 'Redicon Concepts',
+              description: `Order ${resp.order.orderNumber}`,
+              order_id: resp.razorpay.razorpayOrderId,
+              prefill: {
+                name: payload.customerName,
+                email: payload.customerEmail,
+                contact: payload.customerPhone,
+              },
+              handler: async (paymentResponse) => {
+                try {
+                  const verified = await apiFetch('/api/payments/razorpay/verify', {
+                    method: 'POST',
+                    body: JSON.stringify(paymentResponse),
+                  });
+                  if (!getAuthToken()) saveGuestCart([]);
+                  sessionStorage.removeItem('rc_coupon_code');
+                  sessionStorage.removeItem('rc_coupon_discount');
+                  await updateHeaderCounts();
+                  renderOrderSuccess(verified.order, verified.whatsappUrl);
+                } catch (verErr) {
+                  renderOrderFailure(verErr.message);
+                }
+              },
+              modal: {
+                ondismiss: () => {
+                  btn.disabled = false;
+                  btn.textContent = `Place Order (${formatInr(total)})`;
+                  showToast('Payment popup closed before completion.', true);
+                },
+              },
+            });
+            rzp.on('payment.failed', (failResp) => {
+              renderOrderFailure(failResp.error?.description || 'Payment failed at gateway.');
+            });
+            rzp.open();
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = `Place Order (${formatInr(total)})`;
+            showToast(err.message, true);
+          }
+        });
+
+        function renderOrderSuccess(order, whatsappUrl) {
+          root.innerHTML = `
+            <div class="panel" style="max-width:680px;margin:0 auto;padding:36px;">
+              <div style="color:var(--success);font-weight:700;font-size:14px;margin-bottom:6px;">ORDER CONFIRMED</div>
+              <h2 style="font-family:var(--font-display);font-size:32px;margin:0 0 12px;">Thank you, ${escapeHtml(order.customerName)}!</h2>
+              <p style="color:var(--ink-secondary);margin:0 0 20px;">
+                Order <strong class="mono">${escapeHtml(order.orderNumber)}</strong> has been recorded with status <strong>${escapeHtml(order.orderStatus)}</strong> (Payment: <strong>${escapeHtml(order.paymentStatus)}</strong>).
+              </p>
+              <div style="background:var(--bg-subtle);padding:16px;border-radius:var(--radius-sm);margin-bottom:20px;font-size:14px;">
+                <div><strong>Total Paid / Payable:</strong> ${formatInr(order.totalInr)}</div>
+                <div><strong>Shipping To:</strong> ${escapeHtml(order.shippingAddress)}, ${escapeHtml(order.city)}, ${escapeHtml(order.state)} - ${escapeHtml(order.pincode)}</div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                ${whatsappUrl ? `<a href="${escapeHtml(whatsappUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Send Confirmation on WhatsApp</a>` : ''}
+                <a href="/track-order.html?orderNumber=${encodeURIComponent(order.orderNumber)}&email=${encodeURIComponent(order.customerEmail)}" class="btn btn-dark">Track Order</a>
+                <a href="/shop.html" class="btn btn-outline">Continue Shopping</a>
+              </div>
+            </div>
+          `;
+        }
+
+        function renderOrderFailure(reason) {
+          root.innerHTML = `
+            <div class="panel" style="max-width:640px;margin:0 auto;padding:36px;">
+              <div style="color:var(--accent);font-weight:700;font-size:14px;margin-bottom:6px;">PAYMENT NOT VERIFIED</div>
+              <h2 style="font-family:var(--font-display);font-size:28px;margin:0 0 12px;">Payment Could Not Be Completed</h2>
+              <p style="color:var(--ink-secondary);margin:0 0 20px;">${escapeHtml(reason)}</p>
+              <div style="display:flex;gap:10px;">
+                <a href="/checkout.html" class="btn btn-primary">Retry Checkout</a>
+                <a href="/contact.html" class="btn btn-outline">Contact Support</a>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contact Us | Redicon Concepts Mumbai</title>
+    <meta name="description" content="Contact Redicon Concepts Mumbai at 022 24101144, 8424022111, or rediconconcepts@gmail.com for product inquiries and bulk sports quotes." />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:40px;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Contact Redicon Concepts – Mumbai</h1>
+            <p class="section-sub">Reach our team for product inquiries, institutional orders, and technical guidance.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items:start;">
+          <div class="panel">
+            <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Direct Contact Channels</h2>
+            <div style="display:flex;flex-direction:column;gap:14px;font-size:14.5px;margin-bottom:24px;">
+              <div><strong>Company:</strong> Redicon Concepts, Mumbai, Maharashtra, India</div>
+              <div><strong>Landline:</strong> <span class="mono">022 24101144</span></div>
+              <div><strong>Mobile / WhatsApp:</strong> <span class="mono">8424022111</span></div>
+              <div><strong>Email:</strong> <span class="mono">rediconconcepts@gmail.com</span></div>
+              <div id="contact-address-note" style="font-size:13px;color:var(--ink-secondary);"></div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px;">
+              <a href="tel:02224101144" class="btn btn-dark btn-sm">Call 022 24101144</a>
+              <a href="tel:8424022111" class="btn btn-dark btn-sm">Call 8424022111</a>
+              <a href="mailto:rediconconcepts@gmail.com" class="btn btn-outline btn-sm">Email Us</a>
+              <a href="https://wa.me/918424022111?text=Hello%20Redicon%20Concepts%2C%20I%20would%20like%20assistance." target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">WhatsApp Chat</a>
+            </div>
+
+            <div style="padding:18px;background:var(--bg-subtle);border:1px solid var(--border-hairline);border-radius:var(--radius-sm);">
+              <h3 style="font-size:15px;margin:0 0 6px;">Mumbai Location Map</h3>
+              <p style="font-size:13px;color:var(--ink-secondary);margin:0;">
+                Google Maps embed will be activated once the verified Redicon Concepts Mumbai street address is confirmed by the administrator.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Send an Inquiry</h2>
+            <form id="contact-form">
+              <div class="form-group">
+                <label class="form-label" for="c-name">Full Name *</label>
+                <input id="c-name" class="form-control" required />
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="c-email">Email *</label>
+                  <input id="c-email" class="form-control" type="email" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="c-phone">Phone</label>
+                  <input id="c-phone" class="form-control" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="c-subject">Subject *</label>
+                <input id="c-subject" class="form-control" required placeholder="e.g. Bulk Institutional Quote" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="c-msg">Message *</label>
+                <textarea id="c-msg" class="form-control" rows="4" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Send Message</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import { initStorefrontShell, getPublicConfig, apiFetch, showToast } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('contact');
+        const cfg = await getPublicConfig();
+        const note = cfg.settings?.contact_info?.addressNote;
+        if (note) document.getElementById('contact-address-note').textContent = note;
+
+        document.getElementById('contact-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const resp = await apiFetch('/api/contact', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: document.getElementById('c-name').value.trim(),
+                email: document.getElementById('c-email').value.trim(),
+                phone: document.getElementById('c-phone').value.trim(),
+                subject: document.getElementById('c-subject').value.trim(),
+                message: document.getElementById('c-msg').value.trim(),
+              }),
+            });
+            showToast(resp.message);
+            e.target.reset();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      }
+      boot();
+    </script>
+  </body>
+</html>

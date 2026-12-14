@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frequently Asked Questions | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:40px;">
+      <div class="container" style="max-width:860px;">
+        <h1 class="section-title" style="margin-bottom:20px;">Frequently Asked Questions</h1>
+        <div id="faq-list" style="display:flex;flex-direction:column;gap:14px;">Loading FAQs...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import { initStorefrontShell, escapeHtml } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('faq');
+        const data = await fetch('/api/chatbot/faqs').then((r) => r.json());
+        const faqs = data.faqs || [];
+        document.getElementById('faq-list').innerHTML = faqs
+          .map(
+            (f) => `
+            <div class="panel">
+              <h2 style="font-size:17px;margin:0 0 8px;">${escapeHtml(f.questionPattern)}</h2>
+              <p style="font-size:14px;color:var(--ink-secondary);margin:0;">${escapeHtml(f.answer)}</p>
+            </div>
+          `,
+          )
+          .join('');
+      }
+      boot();
+    </script>
+  </body>
+</html>

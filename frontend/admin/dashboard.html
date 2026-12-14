@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Overview | Redicon Concepts</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <h1 class="section-title" style="margin-bottom:20px;">Dashboard Overview</h1>
+
+        <div id="kpi-grid" class="grid-4" style="margin-bottom:28px;"></div>
+
+        <div class="grid-2" style="margin-bottom:28px;">
+          <div class="panel">
+            <h2 style="font-size:18px;margin:0 0 12px;">Recent Orders</h2>
+            <div id="recent-orders"></div>
+          </div>
+          <div class="panel">
+            <h2 style="font-size:18px;margin:0 0 12px;">Recent Customer Reviews</h2>
+            <div id="recent-reviews"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 style="font-size:18px;margin:0 0 12px;">Notification Delivery Log (Email / WhatsApp / SMS)</h2>
+          <div id="recent-notifications"></div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell } from '/js/admin.js';
+      import { apiFetch, formatInr, escapeHtml } from '/js/app.js';
+
+      async function boot() {
+        const ok = await initAdminShell('dashboard');
+        if (!ok) return;
+
+        const data = await apiFetch('/api/admin/overview');
+        const k = data.kpis;
+        document.getElementById('kpi-grid').innerHTML = [
+          ['Total Revenue', formatInr(k.totalRevenueInr)],
+          ['Total Orders', k.totalOrders],
+          ['Pending / Active Orders', k.pendingOrders],
+          ['Completed / Delivered', k.completedOrders],
+          ['Total Products', k.totalProducts],
+          ['Registered Customers', k.totalCustomers],
+        ]
+          .map(
+            ([label, val]) => `
+            <div class="panel">
+              <div style="font-size:12.5px;color:var(--ink-muted);">${label}</div>
+              <div class="tabular-nums" style="font-size:26px;font-weight:700;margin-top:4px;">${val}</div>
+            </div>
+          `,
+          )
+          .join('');
+
+        document.getElementById('recent-orders').innerHTML = data.recentOrders.length
+          ? `<table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>${data.recentOrders
+              .map(
+                (o) =>
+                  `<tr><td class="mono">${escapeHtml(o.orderNumber)}</td><td>${escapeHtml(o.customerName)}</td><td class="tabular-nums">${formatInr(o.totalInr)}</td><td>${escapeHtml(o.orderStatus)}</td></tr>`,
+              )
+              .join('')}</tbody></table>`
+          : '<p style="color:var(--ink-muted);">No orders placed yet.</p>';
+
+        document.getElementById('recent-reviews').innerHTML = data.recentReviews.length
+          ? data.recentReviews
+              .map(
+                (r) =>
+                  `<div style="padding:8px 0;border-bottom:1px solid var(--border-hairline);font-size:13.5px;"><strong>${escapeHtml(r.productName)}</strong> · ${r.rating}★ by ${escapeHtml(r.reviewerName)} (${escapeHtml(r.moderationStatus)})</div>`,
+              )
+              .join('')
+          : '<p style="color:var(--ink-muted);">No reviews yet.</p>';
+
+        document.getElementById('recent-notifications').innerHTML = data.recentNotifications.length
+          ? `<table class="data-table"><thead><tr><th>Channel</th><th>Recipient</th><th>Event</th><th>Status</th><th>Notes</th></tr></thead><tbody>${data.recentNotifications
+              .map(
+                (n) =>
+                  `<tr><td>${escapeHtml(n.channel)}</td><td>${escapeHtml(n.recipient)}</td><td>${escapeHtml(n.eventType)}</td><td>${escapeHtml(n.deliveryStatus)}</td><td style="font-size:12px;color:var(--ink-muted);">${escapeHtml(n.errorMessage || n.subject)}</td></tr>`,
+              )
+              .join('')}</tbody></table>`
+          : '<p style="color:var(--ink-muted);">No notifications logged yet.</p>';
+      }
+      boot();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopping Cart | Redicon Concepts Mumbai</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:36px;">
+      <div class="container">
+        <h1 class="section-title" style="margin-bottom:24px;">Your Shopping Cart</h1>
+        <div id="cart-root">Loading cart...</div>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        getCartItems,
+        getAuthToken,
+        getGuestCart,
+        saveGuestCart,
+        apiFetch,
+        updateHeaderCounts,
+        formatInr,
+        showToast,
+        fallbackSportIllustration,
+        escapeHtml,
+      } from '/js/app.js';
+
+      let appliedCoupon = sessionStorage.getItem('rc_coupon_code') || '';
+      let couponDiscount = Number(sessionStorage.getItem('rc_coupon_discount') || 0);
+
+      async function renderCart() {
+        const items = await getCartItems();
+        const root = document.getElementById('cart-root');
+
+        if (!items.length) {
+          root.innerHTML = `
+            <div class="panel" style="text-align:center;padding:48px;">
+              <h2 style="margin:0 0 8px;">Your cart is empty</h2>
+              <p style="color:var(--ink-secondary);margin:0 0 20px;">Browse our sports equipment catalogue or use the AI Product Finder.</p>
+              <div style="display:flex;justify-content:center;gap:12px;">
+                <a href="/shop.html" class="btn btn-primary">Continue Shopping</a>
+                <a href="/ai-finder.html" class="btn btn-outline">AI Product Finder</a>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const subtotal = items.reduce((s, i) => s + Number(i.unitPriceInr || i.discountPriceInr || i.priceInr) * Number(i.quantity), 0);
+        if (appliedCoupon) {
+          try {
+            const val = await apiFetch('/api/coupons/validate', {
+              method: 'POST',
+              body: JSON.stringify({ code: appliedCoupon, subtotalInr: subtotal }),
+            });
+            couponDiscount = val.discountInr || 0;
+          } catch {
+            appliedCoupon = '';
+            couponDiscount = 0;
+            sessionStorage.removeItem('rc_coupon_code');
+            sessionStorage.removeItem('rc_coupon_discount');
+          }
+        }
+
+        const discounted = Math.max(0, subtotal - couponDiscount);
+        const shipping = discounted >= 5000 || discounted === 0 ? 0 : 199;
+        const total = discounted + shipping;
+
+        root.innerHTML = `
+          <div class="shop-layout" style="grid-template-columns:1fr 360px;">
+            <div class="panel" style="padding:0;overflow:hidden;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Total</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items
+                    .map((i) => {
+                      const unit = Number(i.unitPriceInr || i.discountPriceInr || i.priceInr);
+                      const lineTotal = unit * Number(i.quantity);
+                      const lowStock = i.stockQty > 0 && i.stockQty <= 5;
+                      return `
+                        <tr>
+                          <td>
+                            <div style="display:flex;gap:12px;align-items:center;">
+                              <div style="width:64px;height:48px;background:var(--bg-subtle);border-radius:4px;overflow:hidden;flex-shrink:0;">
+                                ${
+                                  i.primaryImage
+                                    ? `<img src="${escapeHtml(i.primaryImage)}" alt="" style="width:100%;height:100%;object-fit:cover;" />`
+                                    : fallbackSportIllustration(i.name)
+                                }
+                              </div>
+                              <div>
+                                <a href="/product.html?slug=${encodeURIComponent(i.slug)}" style="font-weight:600;">${escapeHtml(i.name)}</a>
+                                <div style="font-size:12px;color:var(--ink-muted);">SKU: <span class="mono">${escapeHtml(i.sku)}</span></div>
+                                ${lowStock ? `<div style="font-size:12px;color:var(--warning);font-weight:600;">Only ${i.stockQty} left in stock</div>` : ''}
+                              </div>
+                            </div>
+                          </td>
+                          <td class="tabular-nums">${formatInr(unit)}</td>
+                          <td>
+                            <div style="display:inline-flex;align-items:center;border:1px solid var(--border-hairline);border-radius:4px;">
+                              <button type="button" class="btn-qty" data-id="${i.productId}" data-next="${i.quantity - 1}" style="width:32px;height:32px;border:none;background:#fff;cursor:pointer;">-</button>
+                              <span class="tabular-nums" style="padding:0 10px;font-weight:600;">${i.quantity}</span>
+                              <button type="button" class="btn-qty" data-id="${i.productId}" data-next="${i.quantity + 1}" style="width:32px;height:32px;border:none;background:#fff;cursor:pointer;">+</button>
+                            </div>
+                          </td>
+                          <td class="tabular-nums" style="font-weight:600;">${formatInr(lineTotal)}</td>
+                          <td>
+                            <button type="button" class="btn btn-outline btn-sm btn-remove" data-id="${i.productId}">Remove</button>
+                          </td>
+                        </tr>
+                      `;
+                    })
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <aside class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Order Summary</h2>
+              <form id="coupon-form" style="display:flex;gap:8px;margin-bottom:16px;">
+                <input id="coupon-input" class="form-control" placeholder="Coupon code (e.g. REDICON10)" value="${escapeHtml(appliedCoupon)}" />
+                <button type="submit" class="btn btn-outline btn-sm">Apply</button>
+              </form>
+
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;padding-bottom:14px;border-bottom:1px solid var(--border-hairline);">
+                <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span class="tabular-nums">${formatInr(subtotal)}</span></div>
+                ${couponDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);"><span>Coupon (${escapeHtml(appliedCoupon)})</span><span class="tabular-nums">-${formatInr(couponDiscount)}</span></div>` : ''}
+                <div style="display:flex;justify-content:space-between;"><span>Shipping</span><span class="tabular-nums">${shipping === 0 ? 'Free' : formatInr(shipping)}</span></div>
+                <div style="font-size:12px;color:var(--ink-muted);">Free standard shipping on orders ₹5,000 & above. Prices inclusive of GST.</div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin:16px 0;">
+                <span>Total Payable</span>
+                <span class="tabular-nums">${formatInr(total)}</span>
+              </div>
+
+              <a href="/checkout.html" class="btn btn-primary" style="width:100%;margin-bottom:10px;">Proceed to Checkout</a>
+              <a href="/shop.html" class="btn btn-outline" style="width:100%;">Continue Shopping</a>
+            </aside>
+          </div>
+        `;
+
+        root.querySelectorAll('.btn-qty').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const productId = Number(btn.dataset.id);
+            const nextQty = Number(btn.dataset.next);
+            if (getAuthToken()) {
+              await apiFetch(`/api/account/cart/items/${productId}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ quantity: nextQty }),
+              });
+            } else {
+              let cart = getGuestCart();
+              if (nextQty <= 0) {
+                cart = cart.filter((x) => x.productId !== productId);
+              } else {
+                const target = cart.find((x) => x.productId === productId);
+                if (target) target.quantity = Math.min(target.stockQty || nextQty, nextQty);
+              }
+              saveGuestCart(cart);
+            }
+            await updateHeaderCounts();
+            await renderCart();
+          });
+        });
+
+        root.querySelectorAll('.btn-remove').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const productId = Number(btn.dataset.id);
+            if (getAuthToken()) {
+              await apiFetch(`/api/account/cart/items/${productId}`, { method: 'DELETE' });
+            } else {
+              saveGuestCart(getGuestCart().filter((x) => x.productId !== productId));
+            }
+            await updateHeaderCounts();
+            await renderCart();
+          });
+        });
+
+        document.getElementById('coupon-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const code = document.getElementById('coupon-input').value.trim().toUpperCase();
+          try {
+            const resp = await apiFetch('/api/coupons/validate', {
+              method: 'POST',
+              body: JSON.stringify({ code, subtotalInr: subtotal }),
+            });
+            appliedCoupon = code;
+            couponDiscount = resp.discountInr || 0;
+            sessionStorage.setItem('rc_coupon_code', appliedCoupon);
+            sessionStorage.setItem('rc_coupon_discount', String(couponDiscount));
+            showToast(resp.message);
+            await renderCart();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      }
+
+      async function boot() {
+        await initStorefrontShell('cart');
+        await renderCart();
+      }
+      boot();
+    </script>
+  </body>
+</html>

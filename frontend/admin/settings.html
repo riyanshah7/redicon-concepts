@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CMS & Policies | Redicon Concepts Admin</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <h1 class="section-title" style="margin-bottom:20px;">Website Content, Logo & Policy Settings</h1>
+
+        <div class="grid-2">
+          <form id="cms-announcement" class="panel">
+            <h2 style="font-size:18px;margin:0 0 12px;">Announcement Bar & Hero Banner</h2>
+            <div class="form-group">
+              <label class="form-label" for="ann-text">Announcement Bar Text</label>
+              <input id="ann-text" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hero-headline">Hero Headline</label>
+              <input id="hero-headline" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hero-sub">Hero Subheadline</label>
+              <textarea id="hero-sub" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hero-img">Hero Banner Image URL</label>
+              <input id="hero-img" class="form-control" />
+              <input id="hero-upload" type="file" accept="image/png,image/jpeg,image/webp" style="margin-top:6px;" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Banner Settings</button>
+          </form>
+
+          <form id="cms-contact" class="panel">
+            <h2 style="font-size:18px;margin:0 0 12px;">Company Logo, Contact & Checkout Options</h2>
+            <div class="form-group">
+              <label class="form-label" for="logo-url">Official Logo URL (or Upload Below)</label>
+              <input id="logo-url" class="form-control" />
+              <input id="logo-upload" type="file" accept="image/png,image/jpeg,image/webp" style="margin-top:6px;" />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="cnt-land">Landline</label>
+                <input id="cnt-land" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cnt-mob">Mobile / WhatsApp</label>
+                <input id="cnt-mob" class="form-control" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cnt-addr">Verified Mumbai Business Address</label>
+              <input id="cnt-addr" class="form-control" />
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:14px;">
+              <input id="cnt-cod" type="checkbox" /> Enable Cash on Delivery (COD) at Checkout
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm">Save Company Info</button>
+          </form>
+        </div>
+
+        <form id="cms-policies" class="panel" style="margin-top:24px;">
+          <h2 style="font-size:18px;margin:0 0 12px;">Editable Store Policies</h2>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="pol-ship">Shipping Policy</label>
+              <textarea id="pol-ship" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pol-ret">Return & Refund Policy</label>
+              <textarea id="pol-ret" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pol-priv">Privacy Policy</label>
+              <textarea id="pol-priv" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pol-term">Terms & Conditions</label>
+              <textarea id="pol-term" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-dark btn-sm">Publish Policy Updates</button>
+        </form>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell, uploadImageFile } from '/js/admin.js';
+      import { apiFetch, showToast } from '/js/app.js';
+
+      async function boot() {
+        const ok = await initAdminShell('settings');
+        if (!ok) return;
+
+        const data = await apiFetch('/api/admin/settings');
+        const s = data.settings || {};
+
+        document.getElementById('ann-text').value = s.announcement_bar?.text || '';
+        document.getElementById('hero-headline').value = s.hero_banner?.headline || '';
+        document.getElementById('hero-sub').value = s.hero_banner?.subheadline || '';
+        document.getElementById('hero-img').value = s.hero_banner?.imageUrl || '';
+
+        document.getElementById('logo-url').value = s.contact_info?.logoUrl || '';
+        document.getElementById('cnt-land').value = s.contact_info?.phoneLandline || '022 24101144';
+        document.getElementById('cnt-mob').value = s.contact_info?.phoneMobile || '8424022111';
+        document.getElementById('cnt-addr').value = s.contact_info?.addressNote || '';
+        document.getElementById('cnt-cod').checked = Boolean(s.contact_info?.codEnabled);
+
+        document.getElementById('pol-ship').value = s.policies?.shipping || '';
+        document.getElementById('pol-ret').value = s.policies?.returns || '';
+        document.getElementById('pol-priv').value = s.policies?.privacy || '';
+        document.getElementById('pol-term').value = s.policies?.terms || '';
+
+        document.getElementById('hero-upload').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (f) document.getElementById('hero-img').value = await uploadImageFile(f);
+        });
+        document.getElementById('logo-upload').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (f) document.getElementById('logo-url').value = await uploadImageFile(f);
+        });
+
+        document.getElementById('cms-announcement').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await apiFetch('/api/admin/settings/announcement_bar', {
+            method: 'PUT',
+            body: JSON.stringify({ value: { ...s.announcement_bar, text: document.getElementById('ann-text').value.trim() } }),
+          });
+          await apiFetch('/api/admin/settings/hero_banner', {
+            method: 'PUT',
+            body: JSON.stringify({
+              value: {
+                ...s.hero_banner,
+                headline: document.getElementById('hero-headline').value.trim(),
+                subheadline: document.getElementById('hero-sub').value.trim(),
+                imageUrl: document.getElementById('hero-img').value.trim(),
+              },
+            }),
+          });
+          showToast('Banners saved');
+        });
+
+        document.getElementById('cms-contact').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await apiFetch('/api/admin/settings/contact_info', {
+            method: 'PUT',
+            body: JSON.stringify({
+              value: {
+                ...s.contact_info,
+                logoUrl: document.getElementById('logo-url').value.trim(),
+                phoneLandline: document.getElementById('cnt-land').value.trim(),
+                phoneMobile: document.getElementById('cnt-mob').value.trim(),
+                addressNote: document.getElementById('cnt-addr').value.trim(),
+                codEnabled: document.getElementById('cnt-cod').checked,
+              },
+            }),
+          });
+          showToast('Company details saved');
+        });
+
+        document.getElementById('cms-policies').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await apiFetch('/api/admin/settings/policies', {
+            method: 'PUT',
+            body: JSON.stringify({
+              value: {
+                shipping: document.getElementById('pol-ship').value.trim(),
+                returns: document.getElementById('pol-ret').value.trim(),
+                privacy: document.getElementById('pol-priv').value.trim(),
+                terms: document.getElementById('pol-term').value.trim(),
+              },
+            }),
+          });
+          showToast('Policies updated');
+        });
+      }
+      boot();
+    </script>
+  </body>
+</html>

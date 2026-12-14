@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Categories | Redicon Concepts Admin</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar"></aside>
+      <main class="admin-main">
+        <h1 class="section-title" style="margin-bottom:20px;">Category & Subcategory Management</h1>
+
+        <div class="panel" style="margin-bottom:24px;">
+          <h2 id="cat-form-heading" style="font-size:18px;margin:0 0 12px;">Add Category</h2>
+          <form id="cat-form" class="grid-3" style="align-items:end;">
+            <input type="hidden" id="cf-id" />
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="cf-name">Category Name *</label>
+              <input id="cf-name" class="form-control" required />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="cf-parent">Parent Category (Optional)</label>
+              <select id="cf-parent" class="form-control"><option value="">Top-Level Category</option></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="cf-sport">Sport Tag</label>
+              <input id="cf-sport" class="form-control" placeholder="e.g. cricket" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="cf-img">Category Image URL</label>
+              <input id="cf-img" class="form-control" placeholder="/uploads/..." />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="cf-upload">Upload Image</label>
+              <input id="cf-upload" type="file" accept="image/png,image/jpeg,image/webp" />
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="submit" class="btn btn-primary btn-sm">Save Category</button>
+              <button id="cf-reset" type="button" class="btn btn-outline btn-sm">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel" style="padding:0;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Slug</th><th>Parent</th><th>Sport Tag</th><th>Actions</th></tr></thead>
+            <tbody id="cat-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { initAdminShell, uploadImageFile } from '/js/admin.js';
+      import { apiFetch, showToast, escapeHtml } from '/js/app.js';
+
+      let cats = [];
+
+      async function loadCats() {
+        const data = await apiFetch('/api/admin/categories');
+        cats = data.categories || [];
+        const byId = new Map(cats.map((c) => [c.id, c.name]));
+
+        const parentSel = document.getElementById('cf-parent');
+        parentSel.innerHTML = '<option value="">Top-Level Category</option>';
+        cats.filter((c) => !c.parentId).forEach((c) => parentSel.add(new Option(c.name, c.id)));
+
+        document.getElementById('cat-tbody').innerHTML = cats
+          .map(
+            (c) => `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong></td>
+              <td class="mono">${escapeHtml(c.slug)}</td>
+              <td>${escapeHtml(c.parentId ? byId.get(c.parentId) || 'Subcategory' : 'Top-Level')}</td>
+              <td>${escapeHtml(c.sportTag || '—')}</td>
+              <td>
+                <button type="button" class="btn btn-outline btn-sm edit-cat" data-id="${c.id}">Edit</button>
+                <button type="button" class="btn btn-outline btn-sm del-cat" data-id="${c.id}">Delete</button>
+              </td>
+            </tr>
+          `,
+          )
+          .join('');
+
+        document.querySelectorAll('.edit-cat').forEach((b) =>
+          b.addEventListener('click', () => {
+            const c = cats.find((x) => x.id === Number(b.dataset.id));
+            document.getElementById('cf-id').value = c.id;
+            document.getElementById('cf-name').value = c.name;
+            document.getElementById('cf-parent').value = c.parentId || '';
+            document.getElementById('cf-sport').value = c.sportTag || '';
+            document.getElementById('cf-img').value = c.imageUrl || '';
+          }),
+        );
+        document.querySelectorAll('.del-cat').forEach((b) =>
+          b.addEventListener('click', async () => {
+            await apiFetch(`/api/admin/categories/${b.dataset.id}`, { method: 'DELETE' });
+            showToast('Category deleted');
+            loadCats();
+          }),
+        );
+      }
+
+      async function boot() {
+        const ok = await initAdminShell('categories');
+        if (!ok) return;
+        await loadCats();
+
+        document.getElementById('cf-upload').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            document.getElementById('cf-img').value = await uploadImageFile(f);
+            showToast('Category image uploaded');
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('cf-reset').addEventListener('click', () => {
+          document.getElementById('cat-form').reset();
+          document.getElementById('cf-id').value = '';
+        });
+
+        document.getElementById('cat-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('cf-id').value;
+          const payload = {
+            name: document.getElementById('cf-name').value.trim(),
+            parentId: document.getElementById('cf-parent').value || null,
+            sportTag: document.getElementById('cf-sport').value.trim(),
+            imageUrl: document.getElementById('cf-img').value.trim(),
+          };
+          if (id) {
+            await apiFetch(`/api/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            showToast('Category updated');
+          } else {
+            await apiFetch('/api/admin/categories', { method: 'POST', body: JSON.stringify(payload) });
+            showToast('Category added');
+          }
+          document.getElementById('cat-form').reset();
+          document.getElementById('cf-id').value = '';
+          loadCats();
+        });
+      }
+      boot();
+    </script>
+  </body>
+</html>

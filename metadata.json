@@ -1,0 +1,6 @@
+{
+  "name": "Redicon Concepts",
+  "description": "Redicon Concepts Mumbai — Professional sports equipment, fitness gear, sports infrastructure, AI Product Finder, and complete e-commerce storefront.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

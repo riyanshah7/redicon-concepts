@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product Details | Redicon Concepts Mumbai</title>
+    <meta name="description" content="View full specifications, dimensions, pricing in INR, delivery information, and customer reviews on Redicon Concepts." />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <div id="rc-header"></div>
+
+    <main class="section" style="padding-top:32px;">
+      <div class="container">
+        <div id="pdp-breadcrumb" style="font-size:13px;color:var(--ink-muted);margin-bottom:20px;"></div>
+        <div id="pdp-root">Loading product...</div>
+        <section style="margin-top:56px;">
+          <h2 class="section-title" style="margin-bottom:20px;">Related Equipment</h2>
+          <div id="pdp-related" class="grid-4"></div>
+        </section>
+      </div>
+    </main>
+
+    <div id="rc-footer"></div>
+
+    <script type="module">
+      import {
+        initStorefrontShell,
+        addToCart,
+        toggleWishlist,
+        renderProductCard,
+        bindProductCardEvents,
+        fallbackSportIllustration,
+        formatInr,
+        showToast,
+        apiFetch,
+        escapeHtml,
+      } from '/js/app.js';
+
+      async function boot() {
+        await initStorefrontShell('shop');
+        const slug = new URLSearchParams(window.location.search).get('slug');
+        if (!slug) {
+          document.getElementById('pdp-root').innerHTML = '<div class="panel">No product specified. <a href="/shop.html">Return to Shop</a></div>';
+          return;
+        }
+
+        const resp = await fetch(`/api/products/${encodeURIComponent(slug)}`);
+        if (!resp.ok) {
+          document.getElementById('pdp-root').innerHTML = '<div class="panel">Product not found. <a href="/shop.html">Return to Shop</a></div>';
+          return;
+        }
+
+        const data = await resp.json();
+        const p = data.product;
+        const revs = data.reviews || [];
+        document.title = `${p.name} | Redicon Concepts`;
+
+        // Inject Schema.org Product JSON-LD
+        const ld = document.createElement('script');
+        ld.type = 'application/ld+json';
+        ld.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: p.name,
+          sku: p.sku,
+          brand: { '@type': 'Brand', name: p.brand },
+          description: p.description || p.shortDescription,
+          offers: {
+            '@type': 'Offer',
+            priceCurrency: 'INR',
+            price: p.discountPriceInr ?? p.priceInr,
+            availability: p.stockQty > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          },
+        });
+        document.head.appendChild(ld);
+
+        document.getElementById('pdp-breadcrumb').innerHTML = `
+          <a href="/">Home</a> / <a href="/shop.html">Shop</a> / <a href="/shop.html?category=${encodeURIComponent(p.categorySlug)}">${escapeHtml(p.categoryName)}</a> / <span>${escapeHtml(p.name)}</span>
+        `;
+
+        const effectivePrice = p.discountPriceInr ?? p.priceInr;
+        const hasDiscount = p.discountPriceInr && p.discountPriceInr < p.priceInr;
+        const discountPct = hasDiscount ? Math.round(((p.priceInr - p.discountPriceInr) / p.priceInr) * 100) : 0;
+        const imgs = p.images || [];
+        const mainImgUrl = imgs[0]?.imageUrl || '';
+
+        document.getElementById('pdp-root').innerHTML = `
+          <div class="pdp-grid">
+            <div>
+              <div id="pdp-zoom-box" class="pdp-main-img-wrap" title="Click to toggle zoom">
+                ${
+                  mainImgUrl
+                    ? `<img id="pdp-main-img" src="${escapeHtml(mainImgUrl)}" alt="${escapeHtml(p.name)}" referrerpolicy="no-referrer" />`
+                    : fallbackSportIllustration(p.name)
+                }
+              </div>
+              ${
+                imgs.length > 1
+                  ? `<div class="pdp-thumbs">${imgs
+                      .map(
+                        (img, idx) =>
+                          `<button type="button" class="pdp-thumb ${idx === 0 ? 'active' : ''}" data-thumb="${escapeHtml(img.imageUrl)}"><img src="${escapeHtml(img.imageUrl)}" alt="" /></button>`,
+                      )
+                      .join('')}</div>`
+                  : ''
+              }
+            </div>
+
+            <div class="panel">
+              <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;">
+                <span>SKU: <span class="mono">${escapeHtml(p.sku)}</span></span>
+                <span> · </span>
+                <span>${escapeHtml(p.brand)}</span>
+                <span> · </span>
+                <span>${escapeHtml(p.sport)}</span>
+                ${p.isDemoData ? '<span> · Sample Catalog Item</span>' : ''}
+              </div>
+              <h1 style="font-family:var(--font-display);font-size:32px;line-height:1.1;margin:0 0 12px;">${escapeHtml(p.name)}</h1>
+
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:14px;">
+                <span class="tabular-nums">★ ${Number(p.avgRating || 0).toFixed(1)} (${p.reviewCount} reviews)</span>
+                <span>·</span>
+                <span style="font-weight:600;color:${p.stockQty > 0 ? 'var(--success)' : 'var(--accent)'};">${p.stockQty > 0 ? `In Stock (${p.stockQty} units)` : 'Out of Stock'}</span>
+              </div>
+
+              <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px;">
+                <span class="tabular-nums" style="font-size:28px;font-weight:700;">${formatInr(effectivePrice)}</span>
+                ${hasDiscount ? `<span class="price-mrp tabular-nums" style="font-size:17px;">${formatInr(p.priceInr)}</span>` : ''}
+                ${hasDiscount ? `<span class="price-save tabular-nums">${discountPct}% off (incl. taxes)</span>` : ''}
+              </div>
+
+              <p style="color:var(--ink-secondary);margin:0 0 20px;">${escapeHtml(p.shortDescription || p.description)}</p>
+
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+                <label for="pdp-qty" class="form-label" style="margin:0;">Quantity</label>
+                <input id="pdp-qty" class="form-control tabular-nums" type="number" min="1" max="${Math.max(1, p.stockQty)}" value="1" style="width:90px;" />
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+                <button id="pdp-add-cart" type="button" class="btn btn-dark" ${p.stockQty <= 0 ? 'disabled' : ''}>Add to Cart</button>
+                <button id="pdp-buy-now" type="button" class="btn btn-primary" ${p.stockQty <= 0 ? 'disabled' : ''}>Buy Now</button>
+              </div>
+              <div style="display:flex;gap:10px;">
+                <button id="pdp-wishlist" type="button" class="btn btn-outline btn-sm" style="flex:1;">Save to Wishlist</button>
+                <button id="pdp-share" type="button" class="btn btn-outline btn-sm" style="flex:1;">Share Product</button>
+              </div>
+
+              <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-hairline);font-size:13px;color:var(--ink-secondary);display:flex;flex-direction:column;gap:6px;">
+                <div><strong>Delivery:</strong> ${escapeHtml(p.deliveryInfo)}</div>
+                <div><strong>Returns:</strong> ${escapeHtml(p.returnPolicy)}</div>
+              </div>
+            </div>
+          </div>
+
+          <section style="margin-top:44px;" class="grid-2">
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 12px;">Product Description & Applications</h2>
+              <p style="margin:0 0 16px;color:var(--ink-secondary);">${escapeHtml(p.description)}</p>
+              ${p.dimensions ? `<p style="margin:0 0 8px;"><strong>Dimensions:</strong> ${escapeHtml(p.dimensions)}</p>` : ''}
+              ${p.material ? `<p style="margin:0 0 8px;"><strong>Material:</strong> ${escapeHtml(p.material)}</p>` : ''}
+              ${p.applications ? `<p style="margin:0;"><strong>Applications:</strong> ${escapeHtml(p.applications)}</p>` : ''}
+            </div>
+
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 12px;">Technical Specifications</h2>
+              ${
+                p.specifications?.length
+                  ? `<table class="specs-table"><tbody>${p.specifications
+                      .map((s) => `<tr><th>${escapeHtml(s.specKey)}</th><td>${escapeHtml(s.specValue)}</td></tr>`)
+                      .join('')}</tbody></table>`
+                  : '<p style="color:var(--ink-muted);">Detailed technical specifications will be updated by Redicon Concepts.</p>'
+              }
+            </div>
+          </section>
+
+          <section style="margin-top:44px;" class="grid-2">
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Customer Reviews (${revs.length})</h2>
+              ${
+                revs.length
+                  ? revs
+                      .map(
+                        (r) => `
+                        <div style="padding:14px 0;border-bottom:1px solid var(--border-hairline);">
+                          <div style="font-size:13px;font-weight:700;color:var(--accent);">
+                            ${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}
+                            ${r.isVerifiedPurchase ? '<span style="color:var(--success);margin-left:8px;">Verified Purchase</span>' : ''}
+                          </div>
+                          <div style="font-weight:600;margin:4px 0;">${escapeHtml(r.title)}</div>
+                          <p style="margin:0 0 6px;font-size:13.5px;color:var(--ink-secondary);">${escapeHtml(r.comment)}</p>
+                          <div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.reviewerName)} · ${new Date(r.createdAt).toLocaleDateString('en-IN')}</div>
+                        </div>
+                      `,
+                      )
+                      .join('')
+                  : '<p style="color:var(--ink-muted);">No approved reviews yet for this product.</p>'
+              }
+            </div>
+
+            <div class="panel">
+              <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 16px;">Write a Review</h2>
+              <form id="pdp-review-form">
+                <div class="form-group">
+                  <label class="form-label" for="rev-name">Your Name</label>
+                  <input id="rev-name" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="rev-email">Email Address (used to verify purchase)</label>
+                  <input id="rev-email" class="form-control" type="email" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="rev-rating">Star Rating</label>
+                  <select id="rev-rating" class="form-control" required>
+                    <option value="5">5 Stars — Excellent</option>
+                    <option value="4">4 Stars — Very Good</option>
+                    <option value="3">3 Stars — Good</option>
+                    <option value="2">2 Stars — Fair</option>
+                    <option value="1">1 Star — Poor</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="rev-title">Review Title</label>
+                  <input id="rev-title" class="form-control" required placeholder="Summarize your experience" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="rev-comment">Review Details</label>
+                  <textarea id="rev-comment" class="form-control" rows="3" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Review</button>
+              </form>
+            </div>
+          </section>
+        `;
+
+        // Interactions
+        const zoomBox = document.getElementById('pdp-zoom-box');
+        zoomBox.addEventListener('click', () => zoomBox.classList.toggle('zoomed'));
+        document.querySelectorAll('.pdp-thumb').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.pdp-thumb').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const mainImg = document.getElementById('pdp-main-img');
+            if (mainImg) mainImg.src = btn.dataset.thumb;
+          });
+        });
+
+        const getQty = () => Number(document.getElementById('pdp-qty').value || 1);
+        document.getElementById('pdp-add-cart').addEventListener('click', () => addToCart({ ...p, primaryImage: mainImgUrl }, getQty()));
+        document.getElementById('pdp-buy-now').addEventListener('click', async () => {
+          await addToCart({ ...p, primaryImage: mainImgUrl }, getQty());
+          window.location.href = '/checkout.html';
+        });
+        document.getElementById('pdp-wishlist').addEventListener('click', () => toggleWishlist(p.id));
+        document.getElementById('pdp-share').addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            showToast('Product link copied to clipboard');
+          } catch {
+            showToast('Copy the browser URL to share this product');
+          }
+        });
+
+        document.getElementById('pdp-review-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const resp = await apiFetch(`/api/products/${p.id}/reviews`, {
+              method: 'POST',
+              body: JSON.stringify({
+                reviewerName: document.getElementById('rev-name').value.trim(),
+                reviewerEmail: document.getElementById('rev-email').value.trim(),
+                rating: Number(document.getElementById('rev-rating').value),
+                title: document.getElementById('rev-title').value.trim(),
+                comment: document.getElementById('rev-comment').value.trim(),
+              }),
+            });
+            showToast(resp.message);
+            e.target.reset();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        const relGrid = document.getElementById('pdp-related');
+        const related = data.relatedProducts || [];
+        relGrid.innerHTML = related.length ? related.map(renderProductCard).join('') : '<p style="color:var(--ink-muted);">No related items.</p>';
+        if (related.length) bindProductCardEvents(relGrid, related);
+      }
+
+      boot();
+    </script>
+  </body>
+</html>
